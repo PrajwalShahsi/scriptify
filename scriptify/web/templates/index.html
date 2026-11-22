@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Scriptify — Multimodal Creator Assistant</title>
+  <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+
+  <!-- Header -->
+  <header>
+    <div class="logo-group">
+      <div class="logo-icon">S</div>
+      <div>
+        <h1 style="font-size: 1.25rem; font-weight: 800; letter-spacing: -0.02em;">Scriptify</h1>
+        <p style="font-size: 0.75rem; color: var(--text-muted);">Learned Selective Knowledge Enrichment (VKOS)</p>
+      </div>
+    </div>
+
+    <div class="header-status">
+      <span class="badge badge-kaggle">Backend: {{ backend }}</span>
+      {% if backend_available %}
+        <span class="badge badge-available">● Operational</span>
+      {% else %}
+        <span class="badge badge-unavailable">● Offline / Unavailable</span>
+      {% endif %}
+    </div>
+  </header>
+
+  <!-- Main Grid -->
+  <main>
+    <!-- Left Column: Controls & Configuration -->
+    <section>
+      <div class="card">
+        <h2 class="card-title">Media Input & Controls</h2>
+        
+        <div class="dropzone" id="dropzone">
+          <input type="file" id="fileInput" accept="image/*,video/*" style="display: none;">
+          <p id="dropzoneText">Click or Drag & Drop Video or Image</p>
+          <span style="font-size: 0.75rem; color: var(--text-muted); display: block; margin-top: 0.5rem;">
+            Supports MP4, JPG, PNG, WEBP
+          </span>
+        </div>
+
+        <div class="form-group">
+          <label for="styleSelect">Narration Style</label>
+          <select id="styleSelect">
+            <option value="youtube_creator">YouTube Creator (Hook-Driven & Engaging)</option>
+            <option value="instagram_reel">Instagram Reel / TikTok (Viral & Snappy)</option>
+            <option value="documentary_narration" selected>Documentary Narration (Cinematic & Grounded)</option>
+            <option value="cinematic_overview">Cinematic Overview</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label for="backendSelect">Execution Backend</label>
+          <select id="backendSelect">
+            <option value="local_gpu" selected>Local GPU Engine (NVIDIA RTX 3060 12GB)</option>
+            <option value="local_cpu">Local CPU Engine (Fast & Autonomous)</option>
+            <option value="kaggle">Kaggle GPU Cluster (Remote Cloud)</option>
+          </select>
+        </div>
+
+        <div class="checkbox-group">
+          <input type="checkbox" id="forceFallbackCheck">
+          <label for="forceFallbackCheck" style="margin-bottom: 0; cursor: pointer;">
+            Force Deterministic Grounded Fallback
+          </label>
+        </div>
+
+        <button id="submitBtn" class="btn" disabled>
+          Execute Scriptify Pipeline
+        </button>
+      </div>
+
+      <!-- Execution Stepper -->
+      <div class="card" id="progressContainer" style="display: none;">
+        <h2 class="card-title">Pipeline Progress</h2>
+        <div class="stepper-label">
+          <span id="progressStage">Initializing...</span>
+          <span id="progressPct">0%</span>
+        </div>
+        <div class="progress-bar-bg">
+          <div class="progress-bar-fill" id="progressFill"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Right Column: Media Preview, VKOS Decision, & Narration Script -->
+    <section id="resultsSection" style="display: none;">
+      
+      <!-- Visual Media & Bounding Box Overlay -->
+      <div class="card" style="padding: 1rem;">
+        <div class="preview-container">
+          <div id="previewMediaContainer"></div>
+          <canvas id="canvasOverlay" class="canvas-overlay"></canvas>
+        </div>
+      </div>
+
+      <!-- Verified Knowledge Enrichment Card (when ENRICH) -->
+      <div id="enrichmentCard" class="card enrichment-card" style="display: none;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem;">
+          <div style="display: flex; align-items: center; gap: 0.5rem;">
+            <span class="badge badge-available">● Verified Knowledge Enrichment</span>
+            <span id="enrichmentQidBadge" class="badge" style="background: rgba(16, 185, 129, 0.2); color: #10b981; border: 1px solid #10b981;">QID: --</span>
+          </div>
+          <span style="font-size: 0.75rem; color: var(--text-muted);">Source: Wikidata Verified Archives</span>
+        </div>
+        <h3 id="enrichmentEntityLabel" style="font-size: 1.4rem; font-weight: 800; color: #fff; margin-bottom: 0.25rem;">Entity Name</h3>
+        <p id="enrichmentSummary" style="font-size: 0.95rem; color: #94a3b8; margin-bottom: 1rem; line-height: 1.5;"></p>
+        <div id="enrichmentFactsGrid" class="facts-grid"></div>
+      </div>
+
+      <!-- Scanned & Resolved Entities Table Card -->
+      <div id="entitiesCard" class="card" style="display: none;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem;">
+          <h2 class="card-title" style="margin-bottom: 0;">Scanned Scene Entities & Candidates</h2>
+          <span id="entitiesCountBadge" class="badge" style="background: rgba(59, 130, 246, 0.2); color: #3b82f6;">0 Detected</span>
+        </div>
+        <div class="table-container">
+          <table class="entities-table">
+            <thead>
+              <tr>
+                <th>Entity / Detection</th>
+                <th>Candidate Type</th>
+                <th>Resolution Status</th>
+                <th>Wikidata Match</th>
+                <th>Score</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody id="entitiesTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- VKOS Tripartite Decision Card -->
+      <div id="vkosCard" class="decision-card">
+        <div class="decision-header">
+          <div class="decision-title" id="vkosDecisionText">VKOS: --</div>
+          <span class="badge" id="vkosProbText" style="background: rgba(0,0,0,0.3); color: #fff;">--</span>
+        </div>
+        <p id="vkosReasonText" style="font-size: 0.95rem; line-height: 1.5; color: #fff;"></p>
+        
+        <!-- 13 CORE Features Grid -->
+        <h3 style="font-size: 0.8rem; text-transform: uppercase; color: var(--text-muted); margin-top: 0.75rem;">
+          Extracted 13 CORE Features
+        </h3>
+        <div class="features-grid" id="vkosFeaturesGrid"></div>
+      </div>
+
+      <!-- Narration Script Viewer -->
+      <div class="card">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+          <h2 class="card-title" style="margin-bottom: 0;">Generated Narration Script</h2>
+          <span id="scriptMeta" style="font-size: 0.75rem; color: var(--text-muted);"></span>
+        </div>
+
+        <div class="script-box" id="scriptOutput"></div>
+
+        <div class="script-actions">
+          <button id="copyScriptBtn" class="btn-secondary">Copy Script</button>
+        </div>
+      </div>
+
+      <!-- Provenance Drawer -->
+      <div class="provenance-drawer">
+        <div class="provenance-header" id="provToggle">
+          <span>Verifiable Provenance Record</span>
+          <span>▼</span>
+        </div>
+        <div class="provenance-body" id="provBody">
+          <div class="prov-grid" id="provDetails"></div>
+          <h4 style="margin-bottom: 0.5rem; color: var(--text-muted);">Complete Pipeline Artifact (JSON)</h4>
+          <pre class="json-view" id="rawJsonPre"></pre>
+        </div>
+      </div>
+
+    </section>
+  </main>
+
+  <script src="/static/js/app.js"></script>
+</body>
+</html>

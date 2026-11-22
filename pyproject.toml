@@ -1,0 +1,38 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "scriptify"
+version = "0.1.0"
+description = "Grounded Multimodal AI Documentary Narration System with Learned Selective Knowledge Enrichment"
+readme = "README.md"
+requires-python = ">=3.11"
+authors = [
+    { name = "Principal AI/ML Engineer & Lead Software Architect" }
+]
+
+dependencies = [
+    "pydantic>=2.5.0",
+    "fastapi>=0.110.0",
+    "uvicorn[standard]>=0.28.0",
+    "python-multipart>=0.0.9",
+    "httpx>=0.27.0",
+    "pillow>=10.0.0",
+    "opencv-python-headless>=4.8.0",
+    "numpy>=1.26.0,<2.0.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0.0",
+    "pytest-asyncio>=0.23.0",
+]
+
+[project.scripts]
+scriptify = "scriptify.cli:main"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+python_files = ["test_*.py"]
+asyncio_mode = "auto"
