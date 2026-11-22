@@ -1,18 +1,21 @@
 # Scriptify — HANDOFF (Write-Ahead State)
 
-> Last updated: 2026-11-22 20:51 IST · **Phase B COMPLETE & COMMITTED** (`41 passed, 0 failed`; real Grounding DINO CUDA shim, 13-stage E2E verified, CJK logit guard, clean visual discovery). Ready for Phase C when requested.
+> Last updated: 2026-11-22 22:43 IST · **Phase C COMPLETE & COMMITTED** (`42 passed, 0 failed`; local SSD Qwen cache `C:\scriptify_cache\qwen_cache`, 100 MB Cloudflare upload guard, 1-click `start_public.bat`). Ready for optional Phase D (`experiments/`).
 > Resume rule: read `GEMINI.md` → this file → continue at the first unchecked `[ ]` item.
 
 ## 1. Verified Baseline Status
 | Item | Fact (observed on disk) |
 |---|---|
-| Full 4-suite pytest (`unit` + `negative` + `integration` + `e2e`) | **41 passed, 0 failed** (23 warnings, 79.25 s; real Grounding DINO active) via `.venv` Python 3.12.9 |
+| Full 4-suite pytest (`unit` + `negative` + `integration` + `e2e`) | **42 passed, 0 failed** (30 warnings, 97.44 s; real Grounding DINO active) via `.venv` Python 3.12.9 |
 | `.venv` CUDA & core imports | `CUDA: True 2.11.0+cu128` (`torch`, `torchvision`, `fastapi`, `transformers 5.24.0`, `accelerate`, `open_clip`, `easyocr`, `supervision`, `bitsandbytes 0.50.2`, `addict`, `yapf`, `pycocotools`, `pytest`, `modal`; RTX 3060 12 GB) |
-| Git commits | `deb2766` (baseline) → `b324037` (Phase A, 38/38 passed) → **Phase B** (`41/41 passed`, see `git log -n 1`) |
+| Local SSD Qwen Cache | `C:\scriptify_cache\qwen_cache` (24 files, `7,522,024,452` B / `7.01 GB`, 100% match with read-only `Visual2Script`), configured in `.env` (`SCRIPTIFY_QWEN_CACHE_DIR`) |
+| Git commits | `deb2766` (baseline) → `b324037` (Phase A, 38/38) → `15a8606` (Phase B, 41/41) → **Phase C** (`42/42 passed`, see `git log -n 1`) |
 | Stage 1 file move | `PERCEPTION_AND_ENTITY_RESOLUTION_DIAGNOSTIC_AUDIT.md` → `docs/archive/` (58,281 B) |
 
 ## 2. LOCKED Modules / Invariants (do not modify without a verified bug)
+- **Frozen Pipeline Rule (Commit `15a8606` LOCKED):** All perception, tracking, OCR, OpenCLIP, Wikidata, VKOS, and Qwen generation logic (`scriptify/perception/**`, `scriptify/tracking/**`, `scriptify/candidates/**`, `scriptify/knowledge/**`, `scriptify/verification/**`, `scriptify/vkos/**`, `scriptify/generation/**`, `scriptify/pipeline/**`) is LOCKED.
 - `D:\My Drive\Visual2Script\**` — READ-ONLY reference.
+- `start_server.bat` — keep intact for local-only use.
 - `scriptify/vkos/extractor.py`, `scriptify/vkos/gate.py` — 13 CORE VKOS features, threshold 0.50, `UNCALIBRATED_PILOT_ESTIMATE` (config.py L109-110).
 - `scriptify/models/schemas.py` — VKOS/Decision schema.
 - `data/models/vkos_baseline_pipeline.joblib` (5,754 B) — historical pilot artifact, never retrain/overwrite.
@@ -103,13 +106,29 @@
   - Live Case 3 indoor GPU verification (`local_gpu`, `EXECUTION_MODE=auto`): 6 clean detections (0 `mosque`/`temple`/`church`/`palace`/`castle`/`kitchen`), `UNKNOWN` (`0.0`, 13 VKOS features), `enrichment=None`, `Qwen/Qwen2.5-VL-3B-Instruct` (`qwen2_5_vl_3b_4bit`), 264 words, **0 CJK/fullwidth chars**, `2.39 / 2.47 GB` peak VRAM.
   - Committed cleanly (`phase-b: real Grounding DINO CUDA shim, 13-stage E2E verified, CJK logit guard, clean visual discovery`).
 
-### Phase C — Cloud Deployment (Modal Deferred; Optional Colab T4 Path)
-- **Local RTX 3060 4-bit verified** (`<= 3.9 GB` peak VRAM, `0.004 s` warm reuse).
-- **Modal T4 deferred** pending payment card/billing; **zero-card Google Colab T4 notebook (`tools/colab_t4_launcher.ipynb`)** is the optional cloud demo path.
-- [ ] C1 G9: Linux no-CUDA backend default → `local_cpu` when `SCRIPTIFY_BACKEND` unset.
-- [ ] C2 G10: Reuse `PipelineRunner` in `LocalGPUBackend` (GPU lock already added in A8).
-- [ ] C3 G11: Direct job-unique upload naming in `routes.py`.
-- [ ] C4 Optional zero-card Colab T4 launcher (`tools/colab_t4_launcher.ipynb`) and/or deferred `modal_deploy.py` (no change to `start_server.bat`).
+### Phase C — Local SSD Qwen Cache, Cloudflare 100 MB Upload Guard & 1-Click `start_public.bat` (COMPLETE)
+- [x] **C1 — Inspect Actual Files (`start_server.bat`, `scriptify/core/config.py`, `scriptify/api/routes.py`, `.gitignore`):**
+  - `start_server.bat` launches `".\.venv\Scripts\python.exe" -m uvicorn scriptify.api.app:app --host 127.0.0.1 --port 8000 --reload`.
+  - `scriptify/core/config.py` reads `os.getenv(...)` directly without loading `.env`, and defines `resolve_qwen_snapshot_path()` on `PathsSettings` (`settings.paths`) but not as a convenience method on `Settings`.
+  - `scriptify/api/routes.py` exposes `GET /api/v1/health` (L33) and `POST /api/v1/jobs/submit` (L51) with raw `shutil.copyfileobj` and no file size limit.
+  - `.gitignore` already ignores `.env` and `.env.*` (L4-5).
+- [x] **C2 — Auto-Load `.env` in `config.py` & Optional Local SSD Copy of `qwen_cache` (`C:\scriptify_cache\qwen_cache`):**
+  - Wired `.env` loading (`_load_project_dotenv()`, `override=False`) at module load in `scriptify/core/config.py` + added `Settings.resolve_qwen_snapshot_path()` convenience delegator.
+  - Verified `C:\` had **24.08 GB free** (`>= 15 GB`). Read-only copied `D:\My Drive\Visual2Script\models\qwen_cache` → `C:\scriptify_cache\qwen_cache` (**24 files, 7,522,024,452 bytes / 7.01 GB**, 100% file count & byte match).
+  - Wrote `SCRIPTIFY_QWEN_CACHE_DIR=C:\scriptify_cache\qwen_cache` to `D:\My Drive\Scriptify\.env` (gitignored) and verified `settings.paths.qwen_cache_dir` + `settings.resolve_qwen_snapshot_path()` resolve `C:\scriptify_cache\qwen_cache\models--Qwen--Qwen2.5-VL-3B-Instruct\snapshots\66285546d2b821cf421d4f5eb2576359d3770cd3`.
+- [x] **C3 — Add Public 100 MB Upload Size Guard (`scriptify/api/routes.py`, `tests/integration/test_api_endpoints.py`):**
+  - Added streaming size check in `POST /api/v1/jobs/submit` (`MAX_UPLOAD_MB = 100`, configurable via `SCRIPTIFY_MAX_UPLOAD_MB`) rejecting uploads `> 100 MB` with HTTP `413` and clear JSON error detail (streaming via temporary `.part` file, unlinking on rejection, and staging collision-prone filenames safely so existing fixtures in `data/uploads/` are never overwritten).
+  - Added integration test `test_oversized_upload_rejected_with_413` in `tests/integration/test_api_endpoints.py`.
+- [x] **C4 — Create 1-Click `start_public.bat` (Root of `D:\My Drive\Scriptify`):**
+  - Kept `start_server.bat` untouched.
+  - Created `start_public.bat`: auto-locates `cloudflared.exe` (`PATH`, `C:\Program Files (x86)\cloudflared\cloudflared.exe`, `C:\Program Files\cloudflared\cloudflared.exe`, WinGet links) with install hint if missing; launches Scriptify FastAPI server (`.\.venv\Scripts\python.exe -m uvicorn scriptify.api.app:app --host 127.0.0.1 --port 8000`) in titled window `Scriptify Server`; polls `http://127.0.0.1:8000/api/v1/health` until HTTP 200; starts `cloudflared tunnel --url http://127.0.0.1:8000` in foreground.
+- [x] **C5 — Full 4-Suite Pytest Verification, Handoff Update & Git Commit:**
+  - Ran `.\.venv\Scripts\python.exe -m pytest tests/unit/ tests/negative/ tests/integration/ tests/e2e/ -v`: **42 passed, 0 failed** (30 warnings, 97.44 s).
+  - Verified `git status` excludes `.env`, `C:\scriptify_cache`, `.venv`, `data/`, and weights, and committed (`phase-c: add 100MB upload guard, local SSD cache support, and 1-click Cloudflare start_public.bat`).
+
+### Phase D — Isolated Research Paper Evaluation Pack in `experiments/` (NEXT / OPTIONAL)
+- [ ] Keep all production pipeline modules (`scriptify/**` at commit `15a8606`) strictly frozen.
+- [ ] Build isolated evaluation/benchmarking scripts and reproducible tables/figures under `experiments/` (preserving the 13 CORE VKOS features, `UNCALIBRATED_PILOT_ESTIMATE` status, and keeping `TEST = 1,500` sealed).
 
 ## 5. Next Exact Step
-Wait for user direction on Phase C (`C1`–`C3` server hardening and optional zero-card Colab T4 notebook `tools/colab_t4_launcher.ipynb`; Modal T4 deferred pending payment card).
+Wait for user direction on **Phase D (Isolated Research Paper Evaluation Pack in `experiments/`)**.

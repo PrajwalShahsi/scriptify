@@ -3,9 +3,11 @@ FastAPI Routes for Scriptify API and Frontend.
 """
 
 import json
+import os
 from pathlib import Path
 import shutil
 from typing import Any, Dict, List, Optional
+import uuid
 from fastapi import APIRouter, File, Form, HTTPException, Request, UploadFile, status
 from fastapi.responses import FileResponse, HTMLResponse
 from fastapi.templating import Jinja2Templates
@@ -24,6 +26,21 @@ logger = get_logger("api.routes")
 router = APIRouter()
 templates = Jinja2Templates(directory=str(settings.base_dir / "scriptify" / "web" / "templates"))
 job_manager = JobManager()
+
+# Cloudflare Free Quick Tunnel enforces a 100 MB request body limit
+MAX_UPLOAD_MB: float = float(os.getenv("SCRIPTIFY_MAX_UPLOAD_MB", "100"))
+_UPLOAD_CHUNK_BYTES: int = 1024 * 1024  # 1 MB streaming chunks
+
+
+def get_max_upload_bytes() -> int:
+    """Resolve effective maximum upload size in bytes from SCRIPTIFY_MAX_UPLOAD_MB or MAX_UPLOAD_MB."""
+    raw = os.getenv("SCRIPTIFY_MAX_UPLOAD_MB")
+    if raw is not None and raw.strip() != "":
+        try:
+            return int(float(raw.strip()) * 1024 * 1024)
+        except ValueError:
+            pass
+    return int(float(MAX_UPLOAD_MB) * 1024 * 1024)
 
 
 # ============================================================================
@@ -63,13 +80,66 @@ async def submit_job(
     if not file.filename:
         raise HTTPException(status_code=400, detail="Missing filename")
 
-    filename = Path(file.filename).name
-    temp_target = settings.upload_dir / filename
+    max_bytes = get_max_upload_bytes()
+    max_mb = max_bytes / (1024 * 1024)
+    http_413 = getattr(status, "HTTP_413_CONTENT_TOO_LARGE", 413)
 
+    if getattr(file, "size", None) is not None and file.size > max_bytes:
+        raise HTTPException(
+            status_code=http_413,
+            detail=(
+                f"Uploaded file '{file.filename}' ({file.size / (1024 * 1024):.1f} MB) exceeds the "
+                f"maximum allowed upload size of {max_mb:g} MB (Cloudflare tunnel limit)."
+            ),
+        )
+
+    filename = Path(file.filename).name
+    settings.upload_dir.mkdir(parents=True, exist_ok=True)
+    base_target = settings.upload_dir / filename
+    staging_dir: Optional[Path] = None
+    if base_target.exists():
+        staging_dir = settings.upload_dir / f".staging_{uuid.uuid4().hex[:12]}"
+        staging_dir.mkdir(parents=True, exist_ok=True)
+        temp_target = staging_dir / filename
+    else:
+        temp_target = base_target
+    temp_part = settings.upload_dir / f".upload_{uuid.uuid4().hex}_{filename}.part"
+
+    total_bytes = 0
     try:
-        with open(temp_target, "wb") as buffer:
-            shutil.copyfileobj(file.file, buffer)
+        with open(temp_part, "wb") as buffer:
+            while True:
+                chunk = file.file.read(_UPLOAD_CHUNK_BYTES)
+                if not chunk:
+                    break
+                total_bytes += len(chunk)
+                if total_bytes > max_bytes:
+                    raise HTTPException(
+                        status_code=http_413,
+                        detail=(
+                            f"Uploaded file '{filename}' exceeds the maximum allowed upload size of "
+                            f"{max_mb:g} MB (Cloudflare tunnel limit)."
+                        ),
+                    )
+                buffer.write(chunk)
+        temp_part.replace(temp_target)
+    except HTTPException:
+        if temp_part.exists():
+            try:
+                temp_part.unlink(missing_ok=True)
+            except Exception:
+                pass
+        if staging_dir and staging_dir.exists():
+            shutil.rmtree(staging_dir, ignore_errors=True)
+        raise
     except Exception as exc:
+        if temp_part.exists():
+            try:
+                temp_part.unlink(missing_ok=True)
+            except Exception:
+                pass
+        if staging_dir and staging_dir.exists():
+            shutil.rmtree(staging_dir, ignore_errors=True)
         logger.error(f"Failed to save uploaded file: {exc}")
         raise HTTPException(status_code=500, detail=f"File save error: {exc}")
 
@@ -80,7 +150,11 @@ async def submit_job(
         "backend": backend,
     }
 
-    job_status = job_manager.create_job(temp_target, options)
+    try:
+        job_status = job_manager.create_job(temp_target, options)
+    finally:
+        if staging_dir and staging_dir.exists():
+            shutil.rmtree(staging_dir, ignore_errors=True)
     return job_status
 
 

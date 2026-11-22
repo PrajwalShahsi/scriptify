@@ -21,6 +21,34 @@ def _find_project_root() -> Path:
     return Path(__file__).resolve().parent.parent.parent
 
 
+def _load_project_dotenv() -> None:
+    """Automatically load project-root .env into os.environ without overriding set env vars."""
+    env_file = _find_project_root() / ".env"
+    if not env_file.exists():
+        return
+    try:
+        from dotenv import load_dotenv
+        load_dotenv(dotenv_path=env_file, override=False)
+        return
+    except ImportError:
+        pass
+    try:
+        for raw_line in env_file.read_text(encoding="utf-8").splitlines():
+            line = raw_line.strip()
+            if not line or line.startswith("#") or "=" not in line:
+                continue
+            key, val = line.split("=", 1)
+            key = key.strip()
+            val = val.strip().strip('"').strip("'")
+            if key and key not in os.environ:
+                os.environ[key] = val
+    except Exception:
+        pass
+
+
+_load_project_dotenv()
+
+
 def _default_reference_root() -> Path:
     env_ref = os.getenv("SCRIPTIFY_REFERENCE_ROOT")
     if env_ref:
@@ -427,6 +455,10 @@ class Settings(BaseModel):
     @property
     def qwen_cache_dir(self) -> Path:
         return self.paths.qwen_cache_dir
+
+    def resolve_qwen_snapshot_path(self) -> Optional[Path]:
+        """Resolve local offline snapshot path for Qwen/Qwen2.5-VL-3B-Instruct."""
+        return self.paths.resolve_qwen_snapshot_path()
 
     @property
     def grounding_dino_weights(self) -> Path:
