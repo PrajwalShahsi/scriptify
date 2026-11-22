@@ -8,13 +8,88 @@ Enforces Kaggle as primary GPU execution backend with no silent local fallback.
 from functools import lru_cache
 import os
 from pathlib import Path
-from typing import Optional
+import sys
+from typing import List, Optional
 
 from pydantic import BaseModel, ConfigDict, Field
 
 
+VALID_EXECUTION_MODES = ("auto", "qwen", "fallback", "gemini")
+
+
 def _find_project_root() -> Path:
     return Path(__file__).resolve().parent.parent.parent
+
+
+def _default_reference_root() -> Path:
+    env_ref = os.getenv("SCRIPTIFY_REFERENCE_ROOT")
+    if env_ref:
+        return Path(env_ref)
+    if Path("G:/My Drive/Visual2Script").exists():
+        return Path("G:/My Drive/Visual2Script")
+    return Path("D:/My Drive/Visual2Script")
+
+
+def resolve_execution_mode(default: str = "auto") -> str:
+    """Resolve VLM script generation mode from EXECUTION_MODE env var."""
+    raw = os.getenv("EXECUTION_MODE", default).strip().lower()
+    if raw in VALID_EXECUTION_MODES:
+        return raw
+    return "auto"
+
+
+def resolve_qwen_4bit() -> bool:
+    """
+    Determine whether Qwen2.5-VL-3B-Instruct should load in 4-bit NF4.
+
+    - Explicit SCRIPTIFY_QWEN_4BIT (or QWEN_4BIT) overrides auto-detection.
+    - Defaults to True on GPUs with <= 12 GB VRAM (e.g., local RTX 3060 12 GB).
+    - Defaults to False (float16) on >= 15 GB Linux GPUs (e.g., Modal/Colab Tesla T4).
+    """
+    raw = os.getenv("SCRIPTIFY_QWEN_4BIT")
+    if raw is None:
+        raw = os.getenv("QWEN_4BIT")
+    if raw is not None and raw.strip() != "":
+        val = raw.strip().lower()
+        if val in ("1", "true", "yes", "on"):
+            return True
+        if val in ("0", "false", "no", "off"):
+            return False
+
+    try:
+        import torch
+        if torch.cuda.is_available():
+            vram_gb = torch.cuda.get_device_properties(0).total_memory / (1024 ** 3)
+            if sys.platform.startswith("linux") and vram_gb >= 14.5:
+                return False
+            if vram_gb <= 12.5:
+                return True
+            return not sys.platform.startswith("linux")
+    except Exception:
+        pass
+    return True
+
+
+def _find_hf_snapshot(hub_root: Path, repo_folder: str, required_file: str) -> Optional[Path]:
+    """Locate a cached HuggingFace snapshot directory containing required_file."""
+    repo_dir = hub_root / repo_folder
+    if not repo_dir.exists():
+        return None
+    ref_main = repo_dir / "refs" / "main"
+    if ref_main.exists():
+        try:
+            rev = ref_main.read_text(encoding="utf-8").strip()
+            candidate = repo_dir / "snapshots" / rev
+            if (candidate / required_file).exists():
+                return candidate
+        except Exception:
+            pass
+    snapshots_dir = repo_dir / "snapshots"
+    if snapshots_dir.exists():
+        for snap in sorted(snapshots_dir.iterdir(), reverse=True):
+            if snap.is_dir() and (snap / required_file).exists():
+                return snap
+    return None
 
 
 class PathsSettings(BaseModel):
@@ -23,21 +98,28 @@ class PathsSettings(BaseModel):
 
     project_root: Path = Field(default_factory=_find_project_root)
 
-    # Reference project directory (for sharing data manifests and offline bundles)
-    reference_root: Path = Field(
-        default_factory=lambda: Path(
-            os.getenv(
-                "SCRIPTIFY_REFERENCE_ROOT",
-                "G:/My Drive/Visual2Script"
-                if Path("G:/My Drive/Visual2Script").exists()
-                else "D:/My Drive/Visual2Script",
-            )
-        )
+    # Reference project directory (READ-ONLY; for sharing data manifests and offline weights)
+    reference_root: Path = Field(default_factory=_default_reference_root)
+
+    # Optional unified Linux/Modal weights root (e.g. /weights)
+    weights_root: Optional[Path] = Field(
+        default_factory=lambda: Path(os.getenv("SCRIPTIFY_WEIGHTS_ROOT"))
+        if os.getenv("SCRIPTIFY_WEIGHTS_ROOT")
+        else None
     )
+
+    def _effective_reference_root(self) -> Path:
+        env_ref = os.getenv("SCRIPTIFY_REFERENCE_ROOT")
+        return Path(env_ref) if env_ref else self.reference_root
+
+    def _effective_weights_root(self) -> Optional[Path]:
+        env_w = os.getenv("SCRIPTIFY_WEIGHTS_ROOT")
+        return Path(env_w) if env_w else self.weights_root
 
     @property
     def data_dir(self) -> Path:
-        return self.project_root / "data"
+        env_data = os.getenv("SCRIPTIFY_DATA_DIR")
+        return Path(env_data) if env_data else (self.project_root / "data")
 
     @property
     def uploads_dir(self) -> Path:
@@ -58,6 +140,179 @@ class PathsSettings(BaseModel):
     @property
     def kaggle_tools_dir(self) -> Path:
         return self.project_root / "tools" / "kaggle"
+
+    @property
+    def qwen_cache_dir(self) -> Path:
+        env_qwen = os.getenv("SCRIPTIFY_QWEN_CACHE_DIR") or os.getenv("SCRIPTIFY_QWEN_CACHE")
+        if env_qwen:
+            return Path(env_qwen)
+        w_root = self._effective_weights_root()
+        if w_root is not None and (w_root / "qwen_cache").exists():
+            return w_root / "qwen_cache"
+        return self._effective_reference_root() / "models" / "qwen_cache"
+
+    @property
+    def master_manifest_path(self) -> Path:
+        env_manifest = os.getenv("SCRIPTIFY_MASTER_MANIFEST")
+        if env_manifest:
+            return Path(env_manifest)
+        return self._effective_reference_root() / "data" / "splits" / "master_manifest.json"
+
+    def grounding_dino_weights_candidates(self) -> List[Path]:
+        candidates: List[Path] = []
+        env_w = os.getenv("SCRIPTIFY_GROUNDING_DINO_WEIGHTS")
+        if env_w:
+            candidates.append(Path(env_w))
+        w_root = self._effective_weights_root()
+        if w_root is not None:
+            candidates.extend([
+                w_root / "groundingdino_swint_ogc.pth",
+                w_root / "GroundingDINO" / "weights" / "groundingdino_swint_ogc.pth",
+            ])
+        ref_root = self._effective_reference_root()
+        candidates.extend([
+            self.project_root / "GroundingDINO" / "weights" / "groundingdino_swint_ogc.pth",
+            Path("GroundingDINO/weights/groundingdino_swint_ogc.pth"),
+            ref_root / "GroundingDINO" / "weights" / "groundingdino_swint_ogc.pth",
+            Path("/kaggle/input/v2s-code-and-models/GroundingDINO/weights/groundingdino_swint_ogc.pth"),
+            Path("/kaggle/input/prajwalshashi/v2s-code-and-models/GroundingDINO/weights/groundingdino_swint_ogc.pth"),
+        ])
+        return candidates
+
+    def grounding_dino_repo_candidates(self) -> List[Path]:
+        candidates: List[Path] = []
+        env_repo = os.getenv("SCRIPTIFY_GROUNDING_DINO_REPO")
+        if env_repo:
+            candidates.append(Path(env_repo))
+        w_root = self._effective_weights_root()
+        if w_root is not None:
+            candidates.append(w_root / "GroundingDINO")
+        ref_root = self._effective_reference_root()
+        candidates.extend([
+            self.project_root / "GroundingDINO",
+            Path("GroundingDINO"),
+            ref_root / "GroundingDINO",
+            Path("/kaggle/input/v2s-code-and-models/GroundingDINO"),
+            Path("/kaggle/input/prajwalshashi/v2s-code-and-models/GroundingDINO"),
+        ])
+        return candidates
+
+    def grounding_dino_config_candidates(self) -> List[Path]:
+        candidates: List[Path] = []
+        env_cfg = os.getenv("SCRIPTIFY_GROUNDING_DINO_CONFIG")
+        if env_cfg:
+            candidates.append(Path(env_cfg))
+        w_root = self._effective_weights_root()
+        if w_root is not None:
+            candidates.extend([
+                w_root / "GroundingDINO_SwinT_OGC.py",
+                w_root / "GroundingDINO" / "groundingdino" / "config" / "GroundingDINO_SwinT_OGC.py",
+            ])
+        ref_root = self._effective_reference_root()
+        candidates.extend([
+            self.project_root / "GroundingDINO" / "groundingdino" / "config" / "GroundingDINO_SwinT_OGC.py",
+            Path("GroundingDINO/groundingdino/config/GroundingDINO_SwinT_OGC.py"),
+            ref_root / "GroundingDINO" / "groundingdino" / "config" / "GroundingDINO_SwinT_OGC.py",
+            Path("/kaggle/input/v2s-code-and-models/GroundingDINO/groundingdino/config/GroundingDINO_SwinT_OGC.py"),
+            Path("/kaggle/input/prajwalshashi/v2s-code-and-models/GroundingDINO/groundingdino/config/GroundingDINO_SwinT_OGC.py"),
+        ])
+        return candidates
+
+    def openclip_weights_candidates(self) -> List[Path]:
+        candidates: List[Path] = []
+        env_clip = os.getenv("SCRIPTIFY_OPENCLIP_WEIGHTS")
+        if env_clip:
+            candidates.append(Path(env_clip))
+
+        repo_folder = "models--laion--CLIP-ViT-B-32-laion2B-s34B-b79K"
+        w_root = self._effective_weights_root()
+        if w_root is not None:
+            candidates.append(w_root / "open_clip_model.safetensors")
+            for sub in (w_root, w_root / "huggingface_hub", w_root / "hub"):
+                snap = _find_hf_snapshot(sub, repo_folder, "open_clip_model.safetensors")
+                if snap is not None:
+                    candidates.append(snap / "open_clip_model.safetensors")
+
+        hf_hub_roots: List[Path] = []
+        if os.getenv("HF_HUB_CACHE"):
+            hf_hub_roots.append(Path(os.getenv("HF_HUB_CACHE")))
+        if os.getenv("HF_HOME"):
+            hf_hub_roots.append(Path(os.getenv("HF_HOME")) / "hub")
+        hf_hub_roots.append(Path.home() / ".cache" / "huggingface" / "hub")
+        for hub_root in hf_hub_roots:
+            snap = _find_hf_snapshot(hub_root, repo_folder, "open_clip_model.safetensors")
+            if snap is not None:
+                candidates.append(snap / "open_clip_model.safetensors")
+
+        ref_root = self._effective_reference_root()
+        ref_hub = ref_root / "migration" / "kaggle_package" / "huggingface_hub"
+        snap = _find_hf_snapshot(ref_hub, repo_folder, "open_clip_model.safetensors")
+        if snap is not None:
+            candidates.append(snap / "open_clip_model.safetensors")
+        candidates.extend([
+            ref_hub / repo_folder / "snapshots" / "1a25a446712ba5ee05982a381eed697ef9b435cf" / "open_clip_model.safetensors",
+            Path("/kaggle/input/v2s-code-and-models/huggingface_hub") / repo_folder / "snapshots" / "1a25a446712ba5ee05982a381eed697ef9b435cf" / "open_clip_model.safetensors",
+        ])
+        return candidates
+
+    def vkos_model_candidates(self) -> List[Path]:
+        candidates: List[Path] = []
+        env_vkos = os.getenv("SCRIPTIFY_VKOS_MODEL_PATH")
+        if env_vkos:
+            candidates.append(Path(env_vkos))
+        w_root = self._effective_weights_root()
+        if w_root is not None:
+            candidates.append(w_root / "vkos_baseline_pipeline.joblib")
+        ref_root = self._effective_reference_root()
+        candidates.extend([
+            self.data_dir / "models" / "vkos_baseline_pipeline.joblib",
+            Path("data/models/vkos_baseline_pipeline.joblib"),
+            ref_root / "data" / "processed" / "vkos" / "training_pilot" / "step13c" / "vkos_baseline_pipeline.joblib",
+            Path("/kaggle/input/v2s-code-and-models/vkos_baseline_pipeline.joblib"),
+            Path("/kaggle/input/prajwalshashi/v2s-code-and-models/vkos_baseline_pipeline.joblib"),
+        ])
+        return candidates
+
+    def resolve_qwen_snapshot_path(self) -> Optional[Path]:
+        """Resolve local offline snapshot path for Qwen/Qwen2.5-VL-3B-Instruct."""
+        repo_folder = "models--Qwen--Qwen2.5-VL-3B-Instruct"
+        cache_dir = self.qwen_cache_dir
+        if (cache_dir / "config.json").exists():
+            return cache_dir
+        snap = _find_hf_snapshot(cache_dir, repo_folder, "config.json")
+        if snap is not None:
+            return snap
+        snap = _find_hf_snapshot(cache_dir / "hub", repo_folder, "config.json")
+        if snap is not None:
+            return snap
+
+        # Check weights_root or standard HF hub caches as fallback
+        extra_roots: List[Path] = []
+        w_root = self._effective_weights_root()
+        if w_root is not None:
+            if (w_root / "Qwen2.5-VL-3B-Instruct" / "config.json").exists():
+                return w_root / "Qwen2.5-VL-3B-Instruct"
+            extra_roots.extend([w_root, w_root / "qwen_cache", w_root / "huggingface_hub", w_root / "hub"])
+        if os.getenv("HF_HUB_CACHE"):
+            extra_roots.append(Path(os.getenv("HF_HUB_CACHE")))
+        if os.getenv("HF_HOME"):
+            extra_roots.append(Path(os.getenv("HF_HOME")) / "hub")
+        extra_roots.append(Path.home() / ".cache" / "huggingface" / "hub")
+        for root in extra_roots:
+            snap = _find_hf_snapshot(root, repo_folder, "config.json")
+            if snap is not None:
+                return snap
+        return None
+
+    @property
+    def grounding_dino_weights(self) -> Path:
+        candidates = self.grounding_dino_weights_candidates()
+        return next((p for p in candidates if p.exists()), candidates[0])
+
+    @property
+    def vkos_model_path(self) -> Path:
+        candidates = self.vkos_model_candidates()
+        return next((p for p in candidates if p.exists()), candidates[0])
 
 
 class KaggleSettings(BaseModel):
@@ -112,6 +367,7 @@ class ModelSettings(BaseModel):
     # VLM Generation
     vlm_model_id: str = "Qwen/Qwen2.5-VL-3B-Instruct"
     script_style: str = "documentary_narration"
+    execution_mode: str = Field(default_factory=lambda: resolve_execution_mode("auto"))
 
 
 def _default_backend() -> str:
@@ -167,6 +423,26 @@ class Settings(BaseModel):
     @property
     def results_dir(self) -> Path:
         return self.paths.results_dir
+
+    @property
+    def qwen_cache_dir(self) -> Path:
+        return self.paths.qwen_cache_dir
+
+    @property
+    def grounding_dino_weights(self) -> Path:
+        return self.paths.grounding_dino_weights
+
+    @property
+    def vkos_model_path(self) -> Path:
+        return self.paths.vkos_model_path
+
+    @property
+    def execution_mode(self) -> str:
+        return resolve_execution_mode(self.models.execution_mode)
+
+    @property
+    def qwen_4bit(self) -> bool:
+        return resolve_qwen_4bit()
 
     @property
     def kaggle_username(self) -> Optional[str]:

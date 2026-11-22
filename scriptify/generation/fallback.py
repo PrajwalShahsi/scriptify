@@ -51,6 +51,26 @@ def _format_natural_env_context(env_labels: List[str], is_figure: bool = False) 
         "beach": "the sunlit beach",
         "sunset": "the evening sunset",
         "campus": "the expansive campus grounds",
+        "room": "the cozy indoor room",
+        "bedroom": "the calm bedroom interior",
+        "living room": "the inviting living room",
+        "kitchen": "the home kitchen interior",
+        "office": "the tidy home office",
+        "workspace": "the focused workspace",
+        "studio": "the creative studio interior",
+        "desk": "the organized desk setup",
+        "sofa": "the comfortable lounge seating",
+        "chair": "the seating area",
+        "table": "the table setting",
+        "bookshelf": "the lined bookshelf",
+        "lamp": "the warm ambient lighting",
+        "plant": "the indoor greenery",
+        "window": "the natural window light",
+        "monitor": "the workstation display",
+        "keyboard": "the desktop setup",
+        "speaker": "the audio setup",
+        "tv": "the media screen",
+        "bed": "the bedroom framing",
     }
 
     clean_phrases: List[str] = []
@@ -213,10 +233,34 @@ class GroundedScriptFallback:
             "actor", "athlete", "character", "man", "woman", "figure"
         ])
 
-        # Environmental scene elements (mountains, ocean, highway, sky, etc.)
+        indoor_terms = {
+            "room", "bedroom", "living room", "kitchen", "office", "workspace", "studio",
+            "desk", "chair", "sofa", "couch", "bed", "table", "monitor", "tv", "lamp",
+            "bookshelf", "plant", "window", "keyboard", "speaker", "laptop", "indoor", "interior",
+        }
+        vehicle_terms = {
+            "car", "sports car", "supercar", "suv", "motorcycle", "sportbike", "bike", "scooter",
+            "bus", "truck", "vehicle", "racing car", "ferrari", "lamborghini", "porsche",
+            "toyota", "fortuner", "aprilia", "royal enfield", "pulsar", "mahindra", "tata",
+        }
+        scene_tokens = {lab.lower().strip() for lab in unique_labels}
+        if entity_lower:
+            scene_tokens.add(entity_lower)
+        is_vehicle = any(any(vt in tok for vt in vehicle_terms) for tok in scene_tokens)
+        is_indoor = (not is_vehicle) and any(
+            (tok in indoor_terms or any(it in tok for it in ("room", "workspace", "studio", "kitchen", "desk", "sofa", "bookshelf")))
+            for tok in scene_tokens
+        )
+
+        # Environmental scene elements (outdoor & indoor surroundings)
+        env_vocab = {
+            "mountain", "ocean", "river", "sky", "highway", "road", "forest", "beach", "sunset", "campus",
+            "room", "bedroom", "living room", "kitchen", "office", "workspace", "studio",
+            "desk", "sofa", "chair", "table", "bookshelf", "lamp", "plant", "window", "monitor", "keyboard", "speaker", "tv", "bed",
+        }
         env_labels = [
             o.label for o in objects
-            if o.label.lower() in ("mountain", "ocean", "river", "sky", "highway", "road", "forest", "beach", "sunset", "campus")
+            if o.label.lower().strip() in env_vocab
         ]
         env_context = _format_natural_env_context(env_labels, is_figure=is_figure)
 
@@ -256,6 +300,10 @@ class GroundedScriptFallback:
                 sentences.append(
                     f"[HOOK (0-3s)] Take a look at this view—welcome right up to the campus of {entity_name or 'this premier institute'}!"
                 )
+            elif is_indoor:
+                sentences.append(
+                    "[HOOK (0-3s)] Step inside for a second—this clean, thoughtfully arranged space instantly sets the mood!"
+                )
             else:
                 sentences.append(
                     f"[HOOK (0-3s)] Stop scrolling, because you need to see this visual moment before it passes!"
@@ -288,9 +336,14 @@ class GroundedScriptFallback:
                     f"[KEY BEAT] The raw visual movement and authentic lighting tell the complete story without needing any extra commentary."
                 )
             else:
-                sentences.append(
-                    "[SCENE NOTE] Even without the full spec sheet in front of us, the sheer visual presence on this shot speaks for itself!"
-                )
+                if is_indoor:
+                    sentences.append(
+                        "[SCENE NOTE] Even without naming every brand in the room, the lighting, layout, and atmosphere speak for themselves!"
+                    )
+                else:
+                    sentences.append(
+                        "[SCENE NOTE] Even without every specific detail confirmed, the sheer visual presence on this shot speaks for itself!"
+                    )
 
             # Outro / CTA
             sentences.append(
@@ -362,6 +415,11 @@ class GroundedScriptFallback:
                     f"[HOOK (0-3s)] [Visual Cue: Wide campus establishing pan] Welcome back everyone! Today we are touring right up to "
                     f"{entity_name or 'one of the most recognized educational landmarks'}, exploring the architecture and the vibe of this renowned institution."
                 )
+            elif is_indoor:
+                sentences.append(
+                    "[HOOK (0-3s)] [Visual Cue: Smooth interior establishing pan] Welcome back to the channel! Today we are stepping inside "
+                    "an inviting everyday space to take a closer look at the layout, lighting, and details that bring this room together."
+                )
             else:
                 sentences.append(
                     f"[HOOK (0-3s)] [Visual Cue: Dynamic establishing zoom] Welcome back to the channel! Today we are examining an extraordinary "
@@ -409,6 +467,12 @@ class GroundedScriptFallback:
                     f"[SCENE BREAKDOWN] [Visual Cue: Medium tracking shot] "
                     f"Right in the focal zone, {subject_phrase} commands the space {env_context}. "
                     f"The focused intensity and composed posture make for an unforgettable, commanding visual."
+                )
+            elif is_indoor:
+                sentences.append(
+                    f"[SCENE BREAKDOWN] [Visual Cue: Gentle handheld pan across the interior] "
+                    f"Looking around the room, the {subject_phrase} anchors the space {env_context}. "
+                    f"The balance of everyday objects, natural textures, and interior lighting gives the environment a grounded, lived-in feel."
                 )
             else:
                 sentences.append(
@@ -493,10 +557,20 @@ class GroundedScriptFallback:
                         "[SCENE ANALYSIS] [Visual Cue: Lingering wide shot] "
                         "Even without an official archival breakdown in front of us, the kinetic energy of this clash speaks for itself, delivering a truly captivating visual experience."
                     )
+                elif is_vehicle:
+                    sentences.append(
+                        "[SCENE ANALYSIS] [Visual Cue: Lingering wide shot] "
+                        "Even without the exact spec sheet confirmed, the styling and stance of this vehicle speak for themselves, delivering a genuinely captivating visual experience."
+                    )
+                elif is_indoor:
+                    sentences.append(
+                        "[SCENE ANALYSIS] [Visual Cue: Warm ambient detail shot] "
+                        "Even without calling out unconfirmed brands or specific labels, the layout, lighting, and comfortable atmosphere of this interior speak for themselves."
+                    )
                 else:
                     sentences.append(
                         "[SCENE ANALYSIS] [Visual Cue: Lingering wide shot] "
-                        "Even without the exact spec sheet in front of us, the road presence on this build speaks for itself, delivering a genuinely captivating visual experience."
+                        "Even without an official archival identification in front of us, the visual presence and authentic framing speak for themselves, delivering a genuinely captivating scene."
                     )
 
             # Outro / CTA
@@ -573,6 +647,11 @@ class GroundedScriptFallback:
             sentences.append(
                 f"[OPENING HOOK] [Visual Cue: Wide architectural pan of the campus entrance] "
                 f"Before us stands the entrance of {entity_name or 'a renowned academic center'}, where knowledge and ambition converge."
+            )
+        elif is_indoor:
+            sentences.append(
+                "[OPENING HOOK] [Visual Cue: Slow interior establishing glide] "
+                "Inside this quiet, lived-in space, everyday details and subtle lighting compose an authentic visual story."
             )
         else:
             sentences.append(

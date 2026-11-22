@@ -49,6 +49,16 @@ def is_watermark_or_url(text: str, box: Optional[BoundingBox] = None) -> bool:
 _SHARED_OCR_READERS = {}
 
 
+def release_ocr_vram() -> None:
+    """Release cached GPU EasyOCR readers before VLM loading."""
+    global _SHARED_OCR_READERS
+    for key in list(_SHARED_OCR_READERS.keys()):
+        # key is (langs_tuple, force_cpu)
+        if not key[1]:
+            reader = _SHARED_OCR_READERS.pop(key, None)
+            del reader
+
+
 class OCRExtractor:
     """EasyOCR wrapper for visible scene text recognition."""
 
@@ -57,6 +67,13 @@ class OCRExtractor:
         self.force_cpu = force_cpu
         self._reader = None
         self._reader_loaded = False
+
+    def release_vram(self) -> None:
+        """Release GPU EasyOCR instance references for sequential VRAM handoff."""
+        if not self.force_cpu:
+            self._reader = None
+            self._reader_loaded = False
+            release_ocr_vram()
 
     def _get_reader(self):
         if self._reader_loaded and self._reader is not None:

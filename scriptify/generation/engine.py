@@ -1,26 +1,33 @@
 """
 Script Generation Engine for Scriptify.
 
-Coordinates zero-VRAM multimodal script generation hierarchy:
-- Tier 1: Cloud Gemini REST API (gemini-2.5-flash / gemini-1.5-flash) - Zero local GPU load.
-- Tier 2: Human Content Creator-Grade Grounded Engine (deterministic fallback) - Zero local GPU load.
+Canonical VLM: Qwen/Qwen2.5-VL-3B-Instruct (offline-first from settings.qwen_cache_dir).
+Supports explicit EXECUTION_MODE routing:
+- auto (default): Attempt Qwen2.5-VL-3B-Instruct on CUDA (4-bit NF4 on <=12 GB GPUs,
+  float16 on >=15 GB Linux GPUs); automatically fall back to deterministic creator engine
+  on CPU-only hosts or any loading/runtime error.
+- qwen: Attempt Qwen2.5-VL-3B-Instruct with automatic try/except fallback + logged reason.
+- fallback: Directly invoke deterministic grounded creator engine (fallback.py).
+- gemini: Strictly opt-in cloud Gemini REST API (gemini-2.5-flash) when GEMINI_API_KEY
+  is configured; falls back to fallback.py on error.
 
-Strictly adheres to hardware-safe execution: local multi-shard VLM loading is disabled
-to eliminate GPU power spikes, thermal throttling, and system instability.
-
-Enforces VKOS decision constraints:
-- ENRICH: Incorporates verified facts from Wikidata.
-- SKIP: Strictly suppresses external facts to preserve observational focus.
-- UNKNOWN: Acknowledges unconfirmed identity without hallucination.
+Enforces VKOS decision constraints across ALL indoor and outdoor environments:
+- ENRICH: Incorporates ONLY supplied verified Wikidata facts naturally.
+- SKIP: Strictly suppresses external lore to preserve pure observational storytelling.
+- UNKNOWN: Describes real visible scene naturally without inventing proper names or facts.
 """
 
+import gc
 import json
 import os
 from pathlib import Path
+import re
+from typing import Any, Dict, List, Optional, Tuple
 import urllib.error
 import urllib.request
-from typing import Any, Dict, List, Optional
+from PIL import Image
 
+from scriptify.core.config import settings
 from scriptify.core.logging import get_logger
 from scriptify.generation.fallback import GroundedScriptFallback
 from scriptify.models.schemas import (
@@ -35,13 +42,118 @@ from scriptify.models.schemas import (
 
 logger = get_logger("generation.engine")
 
+# Module-level singleton cache: {(model_source, use_4bit): (model, processor)}
+_SHARED_QWEN_MODELS: Dict[Tuple[str, bool], Tuple[Any, Any]] = {}
+
+
+def release_qwen_vram() -> None:
+    """Release cached Qwen2.5-VL model/processor from GPU VRAM (utility for tests/cleanup)."""
+    global _SHARED_QWEN_MODELS
+    for key in list(_SHARED_QWEN_MODELS.keys()):
+        bundle = _SHARED_QWEN_MODELS.pop(key, None)
+        del bundle
+    gc.collect()
+    try:
+        import torch
+        if torch.cuda.is_available():
+            torch.cuda.empty_cache()
+    except Exception:
+        pass
+
+
+def _prepare_vlm_image(image: Image.Image, max_side: int = 512, min_side: int = 28) -> Image.Image:
+    """Convert to RGB and resize cleanly for fast Qwen2.5-VL vision tokenization."""
+    rgb = image.convert("RGB")
+    w, h = rgb.size
+    if w < min_side or h < min_side:
+        scale = max(min_side / max(1, w), min_side / max(1, h))
+        rgb = rgb.resize((max(min_side, int(round(w * scale))), max(min_side, int(round(h * scale)))), Image.Resampling.BICUBIC)
+        w, h = rgb.size
+    if max(w, h) > max_side:
+        scale = max_side / float(max(w, h))
+        new_w = max(min_side, int(round(w * scale)))
+        new_h = max(min_side, int(round(h * scale)))
+        rgb = rgb.resize((new_w, new_h), Image.Resampling.LANCZOS)
+    return rgb
+
+
+def _clear_cuda_memory() -> None:
+    """Reclaim Python references and CUDA allocator cache before VLM loading."""
+    gc.collect()
+    try:
+        import torch
+        if torch.cuda.is_available():
+            torch.cuda.empty_cache()
+    except Exception:
+        pass
+
+
+def _clean_vlm_output(text: str) -> str:
+    """
+    Strip incomplete trailing [Visual Cue: ... fragments or unclosed trailing sentences
+    if VLM generation terminates at the token cap.
+    """
+    cleaned = (text or "").strip()
+    if not cleaned:
+        return ""
+
+    # 1. Strip any unclosed bracket fragment at the end (e.g. "[Visual Cue: slow pan" or "[Visual Cue:")
+    cleaned = re.sub(r"\s*\[[^\]]*$", "", cleaned).rstrip()
+
+    # 2. If text ends cleanly with terminal punctuation or a closed cue tag, keep it
+    if not cleaned:
+        return ""
+    if cleaned[-1] in '.!?"”’])':
+        # Guard against an orphan opening quote left after trimming
+        if cleaned.count('"') % 2 == 1 and cleaned.endswith('"'):
+            cleaned = cleaned[:-1].rstrip()
+        return cleaned
+
+    # 3. Otherwise trim back to the last complete sentence boundary (. ! ? or ])
+    last_end = -1
+    for m in re.finditer(r'(?:[.!?](?:["”’\'])?|\])(?=\s|$)', cleaned):
+        last_end = m.end()
+
+    if last_end >= max(20, int(len(cleaned) * 0.40)):
+        cleaned = cleaned[:last_end].rstrip()
+    return cleaned
+
 
 class ScriptEngine:
-    """Multimodal script generation engine with zero-VRAM hardware-safe hierarchy."""
+    """Multimodal script generation engine with Qwen2.5-VL-3B-Instruct and deterministic fallback."""
 
     def __init__(self, force_cpu: bool = False):
         self.force_cpu = force_cpu
         self._fallback = GroundedScriptFallback()
+
+    def _run_fallback(
+        self,
+        sample_id: str,
+        modality: Modality,
+        vkos_decision: VKOSDecision,
+        objects: List[Detection],
+        tracks: List[Track],
+        ocr_texts: List[str],
+        enrichment: Optional[EnrichmentResult],
+        style: str,
+        execution_mode: str,
+        fallback_reason: Optional[str] = None,
+    ) -> GeneratedScript:
+        script = self._fallback.generate(
+            sample_id=sample_id,
+            modality=modality,
+            vkos_decision=vkos_decision,
+            objects=objects,
+            tracks=tracks,
+            ocr_texts=ocr_texts,
+            enrichment=enrichment,
+            style=style,
+        )
+        script.provenance_trace["execution_mode"] = execution_mode
+        script.provenance_trace["actual_model"] = "deterministic_grounded_fallback"
+        if fallback_reason:
+            script.provenance_trace["fallback_reason"] = fallback_reason
+        return script
 
     def generate(
         self,
@@ -54,12 +166,16 @@ class ScriptEngine:
         enrichment: Optional[EnrichmentResult] = None,
         style: str = "documentary_narration",
         force_fallback: bool = False,
+        representative_image: Optional[Image.Image] = None,
+        images: Optional[List[Image.Image]] = None,
     ) -> GeneratedScript:
         """
-        Generate narration script honoring the VKOS enrichment decision across zero-VRAM tiers.
+        Generate narration script honoring EXECUTION_MODE and VKOS enrichment constraints.
         """
+        mode = settings.execution_mode
+
         if force_fallback:
-            return self._fallback.generate(
+            return self._run_fallback(
                 sample_id=sample_id,
                 modality=modality,
                 vkos_decision=vkos_decision,
@@ -68,6 +184,21 @@ class ScriptEngine:
                 ocr_texts=ocr_texts,
                 enrichment=enrichment,
                 style=style,
+                execution_mode=mode,
+                fallback_reason="force_fallback_requested",
+            )
+
+        if mode == "fallback":
+            return self._run_fallback(
+                sample_id=sample_id,
+                modality=modality,
+                vkos_decision=vkos_decision,
+                objects=objects,
+                tracks=tracks,
+                ocr_texts=ocr_texts,
+                enrichment=enrichment,
+                style=style,
+                execution_mode="fallback",
             )
 
         prompt = self.build_prompt(
@@ -79,24 +210,24 @@ class ScriptEngine:
             style=style,
         )
 
-        # Tier 1: Cloud Gemini REST API (Zero Local GPU Load)
-        gemini_key = os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY")
-        if not gemini_key:
-            # Check local .env file if present
-            env_file = Path(".env")
-            if env_file.exists():
-                try:
-                    for line in env_file.read_text(encoding="utf-8").splitlines():
-                        if line.startswith("GEMINI_API_KEY="):
-                            gemini_key = line.split("=", 1)[1].strip().strip('"').strip("'")
-                            break
-                        elif line.startswith("GOOGLE_API_KEY="):
-                            gemini_key = line.split("=", 1)[1].strip().strip('"').strip("'")
-                            break
-                except Exception:
-                    pass
-
-        if gemini_key:
+        # Strictly opt-in cloud Gemini tier (ONLY when EXECUTION_MODE=gemini)
+        if mode == "gemini":
+            gemini_key = self._resolve_gemini_api_key()
+            if not gemini_key:
+                reason = "GEMINI_API_KEY not configured for EXECUTION_MODE=gemini"
+                logger.warning(f"{reason}. Falling back to deterministic creator engine.")
+                return self._run_fallback(
+                    sample_id=sample_id,
+                    modality=modality,
+                    vkos_decision=vkos_decision,
+                    objects=objects,
+                    tracks=tracks,
+                    ocr_texts=ocr_texts,
+                    enrichment=enrichment,
+                    style=style,
+                    execution_mode="gemini",
+                    fallback_reason=reason,
+                )
             try:
                 res = self._generate_gemini(
                     prompt=prompt,
@@ -108,28 +239,62 @@ class ScriptEngine:
                 )
                 if res and len(res.narration_script) > 20:
                     return res
-            except Exception as e:
-                logger.warning(f"Tier 1 Gemini API generation error: {e}. Falling back to Tier 2 creator engine.")
+                reason = "Gemini API returned empty or overly short response"
+            except Exception as exc:
+                reason = f"Gemini API error ({type(exc).__name__}: {exc})"
+                logger.warning(f"{reason}. Falling back to deterministic creator engine.")
+            return self._run_fallback(
+                sample_id=sample_id,
+                modality=modality,
+                vkos_decision=vkos_decision,
+                objects=objects,
+                tracks=tracks,
+                ocr_texts=ocr_texts,
+                enrichment=enrichment,
+                style=style,
+                execution_mode="gemini",
+                fallback_reason=reason,
+            )
 
-        # Optional Tier 1b: Local Ollama HTTP API (if running externally, zero GPU load inside this process)
-        ollama_model = os.getenv("OLLAMA_MODEL")
-        if ollama_model:
-            try:
-                res = self._generate_ollama(
-                    prompt=prompt,
-                    model=ollama_model,
-                    sample_id=sample_id,
-                    style=style,
-                    vkos_decision=vkos_decision,
-                    enrichment=enrichment,
-                )
-                if res and len(res.narration_script) > 20:
-                    return res
-            except Exception as e:
-                logger.warning(f"Tier 1b Ollama generation error: {e}. Falling back to Tier 2 creator engine.")
+        # Primary canonical VLM path: EXECUTION_MODE in ("auto", "qwen")
+        vlm_images: List[Image.Image] = []
+        if images:
+            vlm_images = [img for img in images if img is not None][:3]
+        elif representative_image is not None:
+            vlm_images = [representative_image]
 
-        # Tier 2: Grounded Creator Fallback Engine (Zero Local GPU Load)
-        return self._fallback.generate(
+        if mode == "auto" and self.force_cpu:
+            return self._run_fallback(
+                sample_id=sample_id,
+                modality=modality,
+                vkos_decision=vkos_decision,
+                objects=objects,
+                tracks=tracks,
+                ocr_texts=ocr_texts,
+                enrichment=enrichment,
+                style=style,
+                execution_mode="auto",
+                fallback_reason="force_cpu_enabled_in_auto_mode",
+            )
+
+        try:
+            res = self._generate_qwen(
+                prompt=prompt,
+                images=vlm_images,
+                sample_id=sample_id,
+                style=style,
+                vkos_decision=vkos_decision,
+                enrichment=enrichment,
+                execution_mode=mode,
+            )
+            if res and len(res.narration_script.strip()) > 20:
+                return res
+            reason = "Qwen2.5-VL-3B-Instruct returned empty or overly short script"
+        except (OSError, RuntimeError, ImportError, Exception) as exc:
+            reason = f"Qwen2.5-VL-3B-Instruct failed ({type(exc).__name__}: {exc})"
+            logger.warning(f"{reason}. Falling back to deterministic creator engine.")
+
+        return self._run_fallback(
             sample_id=sample_id,
             modality=modality,
             vkos_decision=vkos_decision,
@@ -138,7 +303,195 @@ class ScriptEngine:
             ocr_texts=ocr_texts,
             enrichment=enrichment,
             style=style,
+            execution_mode=mode,
+            fallback_reason=reason,
         )
+
+    def _load_qwen_model(self) -> Tuple[Any, Any, bool, str]:
+        """
+        Load Qwen/Qwen2.5-VL-3B-Instruct offline-first into a process-wide singleton cache.
+
+        Returns:
+            Tuple[model, processor, use_4bit, model_source]
+        """
+        import torch
+
+        if self.force_cpu or not torch.cuda.is_available():
+            raise RuntimeError("CUDA GPU unavailable for Qwen/Qwen2.5-VL-3B-Instruct")
+
+        use_4bit = settings.qwen_4bit
+        snapshot_path = settings.paths.resolve_qwen_snapshot_path()
+        if snapshot_path is not None:
+            model_source = str(snapshot_path)
+            local_files_only = True
+        else:
+            model_source = settings.models.vlm_model_id
+            local_files_only = False
+
+        cache_key = (model_source, use_4bit)
+        if cache_key in _SHARED_QWEN_MODELS:
+            model, processor = _SHARED_QWEN_MODELS[cache_key]
+            return model, processor, use_4bit, model_source
+
+        # Sequential VRAM cleanup before loading VLM weights
+        _clear_cuda_memory()
+
+        from transformers import AutoProcessor, Qwen2_5_VLForConditionalGeneration
+
+        cache_dir_str = str(settings.qwen_cache_dir)
+        proc_kwargs: Dict[str, Any] = {"local_files_only": local_files_only}
+        if not local_files_only:
+            proc_kwargs["cache_dir"] = cache_dir_str
+
+        logger.info(
+            f"Loading Qwen/Qwen2.5-VL-3B-Instruct (4-bit={use_4bit}, offline={local_files_only}, source={model_source})"
+        )
+        processor = AutoProcessor.from_pretrained(model_source, **proc_kwargs)
+
+        load_kwargs: Dict[str, Any] = {
+            "low_cpu_mem_usage": True,
+            "local_files_only": local_files_only,
+            "device_map": {"": 0},
+        }
+        if not local_files_only:
+            load_kwargs["cache_dir"] = cache_dir_str
+
+        if use_4bit:
+            from transformers import BitsAndBytesConfig
+
+            load_kwargs["quantization_config"] = BitsAndBytesConfig(
+                load_in_4bit=True,
+                bnb_4bit_quant_type="nf4",
+                bnb_4bit_use_double_quant=True,
+                bnb_4bit_compute_dtype=torch.float16,
+            )
+        else:
+            # Explicit float16 (NOT bfloat16) for Turing T4 16 GB compatibility
+            load_kwargs["dtype"] = torch.float16
+
+        model = Qwen2_5_VLForConditionalGeneration.from_pretrained(model_source, **load_kwargs)
+        model.eval()
+
+        _SHARED_QWEN_MODELS[cache_key] = (model, processor)
+        logger.info(
+            f"Loaded Qwen/Qwen2.5-VL-3B-Instruct successfully (quantization={'nf4_4bit' if use_4bit else 'float16'})."
+        )
+        return model, processor, use_4bit, model_source
+
+    def _generate_qwen(
+        self,
+        prompt: str,
+        images: List[Image.Image],
+        sample_id: str,
+        style: str,
+        vkos_decision: VKOSDecision,
+        enrichment: Optional[EnrichmentResult],
+        execution_mode: str,
+    ) -> Optional[GeneratedScript]:
+        """Run multimodal inference with Qwen/Qwen2.5-VL-3B-Instruct."""
+        import torch
+
+        model, processor, use_4bit, model_source = self._load_qwen_model()
+        prepared_images = [_prepare_vlm_image(img) for img in images[:3]]
+
+        content: List[Dict[str, Any]] = [{"type": "image"} for _ in prepared_images]
+        content.append({"type": "text", "text": prompt})
+        messages = [{"role": "user", "content": content}]
+
+        chat_text = processor.apply_chat_template(
+            messages,
+            tokenize=False,
+            add_generation_prompt=True,
+        )
+
+        proc_inputs = processor(
+            text=[chat_text],
+            images=prepared_images if prepared_images else None,
+            padding=True,
+            return_tensors="pt",
+        )
+
+        target_device = getattr(model, "device", torch.device("cuda:0"))
+        proc_inputs = {
+            k: (v.to(target_device) if hasattr(v, "to") else v)
+            for k, v in proc_inputs.items()
+        }
+
+        max_tokens_by_style = {
+            "instagram_reel": 280,
+            "documentary_narration": 420,
+            "cinematic_overview": 420,
+            "youtube_creator": 420,
+        }
+        max_new_tokens = max_tokens_by_style.get(style, 420)
+
+        generated_ids = None
+        try:
+            with torch.inference_mode():
+                generated_ids = model.generate(
+                    **proc_inputs,
+                    max_new_tokens=max_new_tokens,
+                    do_sample=True,
+                    temperature=0.65,
+                    top_p=0.9,
+                    repetition_penalty=1.08,
+                )
+            input_len = proc_inputs["input_ids"].shape[1]
+            trimmed_ids = generated_ids[:, input_len:]
+            decoded = processor.batch_decode(
+                trimmed_ids,
+                skip_special_tokens=True,
+                clean_up_tokenization_spaces=False,
+            )
+            text = _clean_vlm_output(decoded[0] if decoded else "")
+        finally:
+            del proc_inputs
+            if generated_ids is not None:
+                del generated_ids
+            if torch.cuda.is_available():
+                torch.cuda.empty_cache()
+
+        facts_ref: List[str] = []
+        if vkos_decision.decision == VKOSDecisionType.ENRICH and enrichment:
+            for f in enrichment.facts:
+                if f.property_label != "Summary":
+                    facts_ref.append(f"{f.property_label}: {f.value_label}")
+
+        gen_method = "qwen2_5_vl_3b_4bit" if use_4bit else "qwen2_5_vl_3b_fp16"
+        return GeneratedScript(
+            sample_id=sample_id,
+            narration_script=text,
+            script_style=style,
+            word_count=len(text.split()),
+            generation_method=gen_method,
+            facts_referenced=facts_ref,
+            provenance_trace={
+                "tier": "qwen2_5_vl_3b",
+                "actual_model": "Qwen/Qwen2.5-VL-3B-Instruct",
+                "quantization": "nf4_4bit" if use_4bit else "float16",
+                "model_source": model_source,
+                "execution_mode": execution_mode,
+                "images_supplied": len(prepared_images),
+                "vkos_decision": vkos_decision.decision.value,
+            },
+        )
+
+    @staticmethod
+    def _resolve_gemini_api_key() -> Optional[str]:
+        gemini_key = os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY")
+        if gemini_key:
+            return gemini_key
+        env_file = Path(".env")
+        if env_file.exists():
+            try:
+                for line in env_file.read_text(encoding="utf-8").splitlines():
+                    if line.startswith("GEMINI_API_KEY="):
+                        return line.split("=", 1)[1].strip().strip('"').strip("'")
+                    if line.startswith("GOOGLE_API_KEY="):
+                        return line.split("=", 1)[1].strip().strip('"').strip("'")
+            except Exception:
+                pass
+        return None
 
     def _generate_gemini(
         self,
@@ -177,47 +530,9 @@ class ScriptEngine:
                 generation_method="gemini_cloud_vlm",
                 facts_referenced=facts_ref,
                 provenance_trace={
-                    "tier": "tier_1_gemini_api",
-                    "vkos_decision": vkos_decision.decision.value,
-                },
-            )
-
-    def _generate_ollama(
-        self,
-        prompt: str,
-        model: str,
-        sample_id: str,
-        style: str,
-        vkos_decision: VKOSDecision,
-        enrichment: Optional[EnrichmentResult],
-    ) -> Optional[GeneratedScript]:
-        host = os.getenv("OLLAMA_HOST", "http://localhost:11434")
-        url = f"{host.rstrip('/')}/api/generate"
-        payload = {"model": model, "prompt": prompt, "stream": False}
-        data = json.dumps(payload).encode("utf-8")
-        req = urllib.request.Request(
-            url,
-            data=data,
-            headers={"Content-Type": "application/json"},
-            method="POST",
-        )
-        with urllib.request.urlopen(req, timeout=15) as resp:
-            result = json.loads(resp.read().decode("utf-8"))
-            text = result.get("response", "").strip()
-            facts_ref = []
-            if vkos_decision.decision == VKOSDecisionType.ENRICH and enrichment:
-                for f in enrichment.facts:
-                    if f.property_label != "Summary":
-                        facts_ref.append(f"{f.property_label}: {f.value_label}")
-            return GeneratedScript(
-                sample_id=sample_id,
-                narration_script=text,
-                script_style=style,
-                word_count=len(text.split()),
-                generation_method=f"ollama_{model}",
-                facts_referenced=facts_ref,
-                provenance_trace={
-                    "tier": "tier_1_ollama",
+                    "tier": "opt_in_gemini_api",
+                    "actual_model": "gemini-2.5-flash",
+                    "execution_mode": "gemini",
                     "vkos_decision": vkos_decision.decision.value,
                 },
             )
@@ -231,53 +546,81 @@ class ScriptEngine:
         enrichment: Optional[EnrichmentResult] = None,
         style: str = "documentary_narration",
     ) -> str:
-        """Construct structured prompt enforcing VKOS constraints for LLM/VLM."""
+        """Construct structured grounded prompt enforcing VKOS constraints across indoor & outdoor scenes."""
         style_descriptions = {
-            "youtube_creator": "high-energy, charismatic YouTube creator voiceover with [HOOK (0-3s)], [Visual Cue] tags, spoken-word beats, and an engaging subscriber call-to-action (140-200 words)",
-            "instagram_reel": "fast-paced, viral Instagram Reel narration under 60s with instant visual grab, punchy rhythm, [Visual Cue] tags, and a share/comment CTA (60-90 words)",
-            "documentary_narration": "cinematic, authoritative documentary narration with atmospheric storytelling, [Visual Cue] tags, and deep emotional resonance (100-150 words)",
+            "youtube_creator": (
+                "high-energy, charismatic YouTube creator voiceover with [HOOK (0-3s)], "
+                "[Visual Cue: ...] tags, spoken-word beats, and an engaging subscriber call-to-action (140-200 words)"
+            ),
+            "instagram_reel": (
+                "fast-paced, viral Instagram Reel narration under 60s with instant visual grab, "
+                "punchy rhythm, [Visual Cue: ...] tags, and a share/comment CTA (60-90 words)"
+            ),
+            "documentary_narration": (
+                "cinematic, authoritative documentary narration with atmospheric storytelling, "
+                "[Visual Cue: ...] tags, and deep emotional resonance (100-150 words)"
+            ),
+            "cinematic_overview": (
+                "sweeping, atmospheric cinematic overview with vivid visual phrasing, "
+                "[Visual Cue: ...] tags, and smooth narrative flow (100-150 words)"
+            ),
         }
         style_desc = style_descriptions.get(
             style,
-            f"cinematic creator narration in '{style}' style with [Visual Cue] tags and high emotional engagement",
+            f"cinematic creator narration in '{style}' style with [Visual Cue: ...] tags and high engagement",
         )
 
+        unique_obj_labels: List[str] = []
+        for o in objects:
+            lbl = (o.label or "").strip()
+            if lbl and lbl not in unique_obj_labels:
+                unique_obj_labels.append(lbl)
+            if len(unique_obj_labels) >= 6:
+                break
+
         lines = [
-            f"You are a world-class creator producing a script in the {style_desc}.",
-            "TONE & STYLE GUIDELINES:",
-            "- Hook the audience instantly: Open with an electrifying, attention-grabbing hook in the first sentence.",
-            "- Authentic Human Voice: Speak with genuine emotion, passion, and vivid storytelling. AVOID robotic formulas or dry academic cataloguing (e.g., NEVER say 'The visual composition focuses on a central scene featuring...').",
-            "- Use [Visual Cue: ...] bracketed tags to guide camera cuts and viewer attention.",
-            "- Seamless Flow: Use conversational transitions and cinematic pacing.",
+            f"You are a world-class video/photo content creator writing a spoken narration script in the {style_desc}.",
+            "GROUNDING & SCENE RULES (STRICT):",
+            "- Base your visual descriptions directly on what is genuinely visible in the supplied image(s)/keyframes—whether an indoor room, desk/workspace, kitchen, studio, street, vehicle, wildlife, or landmark.",
+            "- Hook the audience instantly in the first sentence with an authentic human voice.",
+            "- Use [Visual Cue: ...] tags to guide framing and attention.",
+            "- AVOID robotic boilerplate (never say 'The visual composition focuses on...' or 'Archival records reveal...').",
+            "- STRICTLY FORBIDDEN: NEVER invent pet names, fictional character names, or nicknames (for example, never invent names like 'Maco', 'Max', 'Buddy', etc.).",
+            "- NEVER invent brand names, model numbers, species names, locations, people, or historical facts that are not explicitly listed under Verified Facts below.",
+            "- Finish cleanly with a complete closing sentence or call-to-action; never end mid-sentence or with an unclosed [Visual Cue: tag.",
             f"- Media Modality: {modality.value.upper()}.",
-            f"- Visual focal elements: {', '.join(o.label for o in objects[:5]) if objects else 'none'}.",
+            f"- Detected visual elements: {', '.join(unique_obj_labels) if unique_obj_labels else 'general scene'}.",
             f"- Visible scene text (OCR): {', '.join(ocr_texts[:5]) if ocr_texts else 'none'}.",
         ]
 
         if vkos_decision.decision == VKOSDecisionType.ENRICH and enrichment and enrichment.facts:
             lines.append("VKOS DECISION: ENRICH (Verified External Knowledge Available)")
-            lines.append(f"Entity: {enrichment.entity_label}")
+            lines.append(f"Verified Entity: {enrichment.entity_label}")
             if enrichment.summary:
-                lines.append(f"Entity Lore: {enrichment.summary}")
-            lines.append("Verified Facts (Ground Truth):")
+                lines.append(f"Verified Summary: {enrichment.summary}")
+            lines.append("Verified Facts (Ground Truth — use ONLY these external facts):")
             for f in enrichment.facts:
                 lines.append(f"- {f.property_label}: {f.value_label}")
             lines.append(
-                "Instruction: Weave these verified facts naturally into your narration as compelling insider knowledge. "
-                "Do NOT recite them like a database printout; bring them alive with narrative flair."
+                "Instruction: Use ONLY the Verified Entity name and the supplied Verified Facts naturally in your "
+                "creator narration alongside what you directly see in the image(s). Do NOT invent extra specs, "
+                "unlisted entities, or nicknames."
             )
         elif vkos_decision.decision == VKOSDecisionType.SKIP:
             lines.append("VKOS DECISION: SKIP (Suppress External Lore)")
             lines.append(
-                "Instruction: DO NOT include external historical lore or unverified trivia. "
-                "Focus with pure observational excitement on the physical presence, movement, lighting, texture, and visual drama unfolding before the lens."
+                "Instruction: DO NOT include external historical lore, brand trivia, unverified proper names, "
+                "specific species/model names, or fictional nicknames. Focus purely on vivid, authentic human "
+                "creator narration of the visible scene, colors, lighting, motion, layout, textures, and atmosphere."
             )
         else:
             lines.append("VKOS DECISION: UNKNOWN (Identity Unconfirmed)")
             lines.append(
-                "Instruction: The exact identity cannot be confirmed with archival certainty. "
-                "Do not invent false names or hallucinate claims. Acknowledge unverified identity honestly while celebrating the authentic visual intrigue."
+                "Instruction: No specific proper-name identity is confirmed. STRICTLY WITHHOLD unverified proper names, "
+                "species names, brand names, model names, person names, and fictional nicknames. Describe the visible "
+                "indoor or outdoor scene, colors, lighting, motion, and environment naturally in human creator style "
+                "while keeping specific identities unconfirmed."
             )
 
-        lines.append("Deliver a cohesive, high-impact narration script formatted with [Visual Cue] tags.")
+        lines.append("Output ONLY the complete narration script formatted with [Visual Cue: ...] tags.")
         return "\n".join(lines)

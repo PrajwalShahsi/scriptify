@@ -22,6 +22,9 @@ from scriptify.models.schemas import (
 
 logger = get_logger("execution.local_gpu")
 
+# Module-level GPU execution lock so concurrent submissions serialize cleanly on one GPU
+_GPU_EXECUTION_LOCK = threading.Lock()
+
 
 class LocalGPUBackend(ExecutionBackend):
     """Local NVIDIA CUDA execution backend for interactive accelerated runs."""
@@ -137,8 +140,6 @@ class LocalGPUBackend(ExecutionBackend):
             if not has_cuda:
                 logger.warning(f"Local GPU backend running job {job_id} on CPU because CUDA is unavailable.")
 
-            runner = PipelineRunner(force_cpu=not has_cuda)
-
             def update_progress(stage: str, pct: int):
                 with self._lock:
                     if job_id in self.jobs_state:
@@ -146,12 +147,21 @@ class LocalGPUBackend(ExecutionBackend):
                         self.jobs_state[job_id].progress_pct = pct
                         self.jobs_state[job_id].status = JobStatusType.RUNNING
 
-            result = runner.run(
-                media_path=media_path,
-                sample_id=job_id,
-                options=options,
-                progress_callback=update_progress,
-            )
+            if _GPU_EXECUTION_LOCK.locked():
+                with self._lock:
+                    if job_id in self.jobs_state:
+                        self.jobs_state[job_id].stage = "Queued for GPU Execution"
+                        self.jobs_state[job_id].progress_pct = 12
+                        self.jobs_state[job_id].message = "Waiting for active GPU job to finish."
+
+            with _GPU_EXECUTION_LOCK:
+                runner = PipelineRunner(force_cpu=not has_cuda)
+                result = runner.run(
+                    media_path=media_path,
+                    sample_id=job_id,
+                    options=options,
+                    progress_callback=update_progress,
+                )
 
             result_file = self.results_dir / f"{job_id}_result.json"
             with open(result_file, "w", encoding="utf-8") as f:

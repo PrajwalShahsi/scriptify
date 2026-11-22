@@ -26,8 +26,20 @@ DEFAULT_CREATOR_PROMPT = (
     "wildlife . animal . tree . flower . forest . mountain . beach . ocean . river . sky . "
     "sunset . building . skyscraper . house . temple . church . mosque . monument . statue . "
     "bridge . fort . tower . stadium . street . road . highway . sign . billboard . "
-    "logo . food . drink . restaurant . laptop . phone . camera . gadget"
+    "logo . food . drink . restaurant . laptop . phone . camera . gadget . "
+    "room . desk . chair . sofa . bed . table . monitor . tv . lamp . kitchen . "
+    "bookshelf . plant . window . keyboard . speaker"
 )
+
+
+def _suppress_spurious_architecture_label(label: str, confidence: float) -> str:
+    """Suppress low-confidence (< 0.55) palace/castle/monument hallucinations to everyday structures."""
+    lbl = (label or "").strip().lower()
+    if lbl in ("palace", "castle") and confidence < 0.55:
+        return "house"
+    if lbl == "monument" and confidence < 0.55:
+        return "building"
+    return label
 
 
 def build_detection_prompt(extra_terms: Optional[List[str]] = None) -> str:
@@ -44,6 +56,18 @@ _SHARED_DINO_MODELS = {}
 _SHARED_STANDARD_DETECTORS = {}
 
 
+def release_dino_vram() -> None:
+    """Release cached Grounding DINO models from GPU VRAM before VLM loading."""
+    global _SHARED_DINO_MODELS
+    for key in list(_SHARED_DINO_MODELS.keys()):
+        model = _SHARED_DINO_MODELS.pop(key, None)
+        if model is not None:
+            try:
+                model.to("cpu")
+            except Exception:
+                pass
+            del model
+
 
 class ObjectDetector:
     """Grounding DINO detector wrapper with lightweight fallback."""
@@ -56,19 +80,25 @@ class ObjectDetector:
         self._coco_categories = None
         self._clip_verifier = None
 
+    def release_vram(self) -> None:
+        """Release instance and shared GPU references for sequential VRAM handoff."""
+        if self._model is not None:
+            try:
+                self._model.to("cpu")
+            except Exception:
+                pass
+        self._model = None
+        self._model_loaded = False
+        release_dino_vram()
+        if self._clip_verifier is not None and hasattr(self._clip_verifier, "release_vram"):
+            self._clip_verifier.release_vram()
+
     def _load_model(self):
         if self._model_loaded:
             return self._model
 
         # Attempt to load Grounding DINO if weights exist
-        weights_candidates = [
-            Path("GroundingDINO/weights/groundingdino_swint_ogc.pth"),
-            Path("/kaggle/input/v2s-code-and-models/GroundingDINO/weights/groundingdino_swint_ogc.pth"),
-            Path("/kaggle/input/prajwalshashi/v2s-code-and-models/GroundingDINO/weights/groundingdino_swint_ogc.pth"),
-            settings.paths.reference_root / "GroundingDINO" / "weights" / "groundingdino_swint_ogc.pth",
-            Path(r"G:\My Drive\Visual2Script\GroundingDINO\weights\groundingdino_swint_ogc.pth"),
-            Path(r"D:\My Drive\Visual2Script\GroundingDINO\weights\groundingdino_swint_ogc.pth"),
-        ]
+        weights_candidates = settings.paths.grounding_dino_weights_candidates()
         weights_path = next((p for p in weights_candidates if p.exists()), None)
 
         if weights_path is not None:
@@ -80,12 +110,7 @@ class ObjectDetector:
                 if not hasattr(np, "ulong"):
                     np.ulong = int
 
-                dino_dirs = [
-                    Path("GroundingDINO"),
-                    settings.paths.reference_root / "GroundingDINO",
-                    Path(r"D:\My Drive\Visual2Script\GroundingDINO"),
-                    Path(r"G:\My Drive\Visual2Script\GroundingDINO"),
-                ]
+                dino_dirs = settings.paths.grounding_dino_repo_candidates()
                 for d in dino_dirs:
                     if d.exists() and str(d) not in sys.path:
                         sys.path.insert(0, str(d))
@@ -115,14 +140,7 @@ class ObjectDetector:
                 import torch
                 from groundingdino.util.inference import load_model
 
-                config_candidates = [
-                    Path("GroundingDINO/groundingdino/config/GroundingDINO_SwinT_OGC.py"),
-                    Path("/kaggle/input/v2s-code-and-models/GroundingDINO/groundingdino/config/GroundingDINO_SwinT_OGC.py"),
-                    Path("/kaggle/input/prajwalshashi/v2s-code-and-models/GroundingDINO/groundingdino/config/GroundingDINO_SwinT_OGC.py"),
-                    settings.paths.reference_root / "GroundingDINO" / "groundingdino" / "config" / "GroundingDINO_SwinT_OGC.py",
-                    Path(r"G:\My Drive\Visual2Script\GroundingDINO\groundingdino\config\GroundingDINO_SwinT_OGC.py"),
-                    Path(r"D:\My Drive\Visual2Script\GroundingDINO\groundingdino\config\GroundingDINO_SwinT_OGC.py"),
-                ]
+                config_candidates = settings.paths.grounding_dino_config_candidates()
                 config_path = next((p for p in config_candidates if p.exists()), None)
 
                 if config_path is not None:
@@ -255,10 +273,7 @@ class ObjectDetector:
                         elif matching_terms:
                             raw_label = matching_terms[0]
 
-                    # Suppress or downscale low-confidence generic architecture/palace detections
-                    if raw_label in ("palace", "castle", "monument") and conf < 0.50:
-                        raw_label = "house" if raw_label in ("palace", "castle") else "building"
-
+                    relabel_conf: Optional[float] = None
                     # Disambiguate tall SUV vs low-slung supercar
                     if raw_label in ("supercar", "sports car"):
                         try:
@@ -269,10 +284,11 @@ class ObjectDetector:
                             if coarse_lbl in ("suv", "car", "motorcycle", "scooter"):
                                 logger.info(f"Relabeled '{raw_label}' to '{coarse_lbl}' (OpenCLIP sim={coarse_score:.3f})")
                                 raw_label = coarse_lbl
+                                relabel_conf = coarse_score
                         except Exception:
                             pass
 
-                    # Visual consistency check: If raw_label is a person but crop strongly resembles wildlife/species/vehicle
+                    # Visual consistency check: If raw_label is a person but crop strongly resembles wildlife/species/vehicle/indoor
                     if raw_label in ("man", "person", "woman", "spider-man") and conf < 0.50:
                         try:
                             if self._clip_verifier is None:
@@ -282,8 +298,13 @@ class ObjectDetector:
                             if coarse_lbl not in ("person", "salient visual object") and coarse_score >= 0.22:
                                 logger.info(f"Corrected spurious person detection '{raw_label}' to '{coarse_lbl}' (OpenCLIP sim={coarse_score:.3f})")
                                 raw_label = coarse_lbl
+                                relabel_conf = coarse_score
                         except Exception:
                             pass
+
+                    # Enforce palace/castle/monument suppression (< 0.55) AFTER all OpenCLIP relabeling passes
+                    arch_check_conf = min(conf, relabel_conf) if relabel_conf is not None else conf
+                    raw_label = _suppress_spurious_architecture_label(raw_label, arch_check_conf)
 
                     detections.append(
                         Detection(
@@ -445,13 +466,15 @@ class ObjectDetector:
                     if coarse_lbl != "salient visual object" and coarse_score >= 0.19:
                         if is_suspicious_coco and coarse_lbl == "person":
                             continue
+                        guarded_lbl = _suppress_spurious_architecture_label(coarse_lbl, coarse_score)
                         logger.info(
-                            f"Relabeled '{det.label}' to '{coarse_lbl}' via OpenCLIP coarse classification (score={coarse_score:.3f})"
+                            f"Relabeled '{det.label}' to '{guarded_lbl}' via OpenCLIP coarse classification (score={coarse_score:.3f})"
                         )
-                        det.label = coarse_lbl
+                        det.label = guarded_lbl
                         det.confidence = round(max(det.confidence, coarse_score), 4)
                 except Exception as ex:
                     logger.debug(f"OpenCLIP coarse relabeling error: {ex}")
+            det.label = _suppress_spurious_architecture_label(det.label, det.confidence)
 
         return self._filter_saliency_hierarchy(detections)
 

@@ -68,15 +68,7 @@ class VKOSGate:
         search_paths = []
         if self._model_path:
             search_paths.append(self._model_path)
-        search_paths.extend([
-            settings.data_dir / "models" / "vkos_baseline_pipeline.joblib",
-            Path("data/models/vkos_baseline_pipeline.joblib"),
-            settings.paths.reference_root / "data" / "processed" / "vkos" / "training_pilot" / "step13c" / "vkos_baseline_pipeline.joblib",
-            Path(r"G:\My Drive\Visual2Script\data\processed\vkos\training_pilot\step13c\vkos_baseline_pipeline.joblib"),
-            Path(r"D:\My Drive\Visual2Script\data\processed\vkos\training_pilot\step13c\vkos_baseline_pipeline.joblib"),
-            Path("/kaggle/input/v2s-code-and-models/vkos_baseline_pipeline.joblib"),
-            Path("/kaggle/input/prajwalshashi/v2s-code-and-models/vkos_baseline_pipeline.joblib"),
-        ])
+        search_paths.extend(settings.paths.vkos_model_candidates())
 
         for p in search_paths:
             if p.exists():

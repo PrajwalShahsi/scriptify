@@ -361,6 +361,14 @@ class EnsembleGrounder:
         self.dino_detector = ObjectDetector(force_cpu=force_cpu)
         self.vlm_grounder = VLMGrounder(force_cpu=force_cpu)
 
+    def release_vram(self) -> None:
+        """Release perception GPU models held by DINO and VLM grounder."""
+        if hasattr(self.dino_detector, "release_vram"):
+            self.dino_detector.release_vram()
+        verifier = getattr(self.vlm_grounder, "_clip_verifier", None)
+        if verifier is not None and hasattr(verifier, "release_vram"):
+            verifier.release_vram()
+
     def detect(
         self,
         image: Image.Image,

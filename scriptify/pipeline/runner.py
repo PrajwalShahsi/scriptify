@@ -18,6 +18,7 @@ Never fabricates scores, candidates, or verification outputs.
 """
 
 from datetime import datetime, timezone
+import gc
 from pathlib import Path
 import re
 import time
@@ -534,6 +535,25 @@ class PipelineRunner:
         self.vkos_gate = VKOSGate()
         self.script_engine = ScriptEngine(force_cpu=self.force_cpu)
 
+    def _release_perception_vram(self) -> None:
+        """
+        Sequential VRAM handoff: clear perception GPU models (Grounding DINO, OpenCLIP, EasyOCR)
+        and CUDA allocator cache before loading/invoking Qwen2.5-VL-3B-Instruct.
+        """
+        for comp in (self.detector, self.verifier, self.ocr):
+            if hasattr(comp, "release_vram"):
+                try:
+                    comp.release_vram()
+                except Exception as exc:
+                    logger.debug(f"VRAM release skipped for {type(comp).__name__}: {exc}")
+        gc.collect()
+        try:
+            import torch
+            if torch.cuda.is_available():
+                torch.cuda.empty_cache()
+        except Exception:
+            pass
+
 
     def run(
         self,
@@ -564,8 +584,10 @@ class PipelineRunner:
         tracks: List[Track] = []
         ocr_evidence: List[OCREvidence] = []
         representative_image: Optional[Image.Image] = None
+        vlm_images: List[Image.Image] = []
         dominant_track: Optional[Track] = None
         dominant_detection: Optional[Detection] = None
+        dominant_cand_res: Optional[CandidateGenerationResult] = None
         video_track_verified = False
 
         candidate_groups = []
@@ -582,8 +604,14 @@ class PipelineRunner:
             if panning_kfs:
                 best_kf = self.tracker.pick_best_keyframe(panning_kfs)
                 representative_image = best_kf[2]
+                if len(panning_kfs) >= 3:
+                    kf_indices = [0, len(panning_kfs) // 2, len(panning_kfs) - 1]
+                    vlm_images = [panning_kfs[i][2] for i in kf_indices]
+                else:
+                    vlm_images = [kf[2] for kf in panning_kfs]
             else:
                 representative_image = Image.new("RGB", (640, 480), color=(30, 30, 30))
+                vlm_images = [representative_image]
 
             # Run ObjectDetector, OCRExtractor, and CandidateGenerator across ALL keyframes
             for kf_i, (f_idx, t_sec, kf_img) in enumerate(panning_kfs):
@@ -625,6 +653,7 @@ class PipelineRunner:
             except Exception as exc:
                 logger.error(f"Cannot open image {media_path}: {exc}")
                 representative_image = Image.new("RGB", (640, 480), color=(30, 30, 30))
+            vlm_images = [representative_image]
 
             objects = self.detector.detect(representative_image)
             try:
@@ -870,6 +899,13 @@ class PipelineRunner:
             ranked_entities = [item["resolution"] for item in evaluated_candidates]
             verification_results = [item["verification"] for item in evaluated_candidates]
         else:
+            if dominant_cand_res is None:
+                dominant_cand_res = CandidateGenerationResult(
+                    candidates=[],
+                    method="none_detected",
+                    specific_identity_proposed=False,
+                    source_evidence=[],
+                )
             resolution = self.resolver.resolve(
                 candidate_name="",
                 object_label="object",
@@ -1073,6 +1109,10 @@ class PipelineRunner:
                 facts=facts,
             )
 
+        force_fallback = bool(options.get("force_fallback", False))
+        if not self.force_cpu and not force_fallback and settings.execution_mode in ("auto", "qwen"):
+            self._release_perception_vram()
+
         script = self.script_engine.generate(
             sample_id=sample_id,
             modality=modality,
@@ -1082,7 +1122,9 @@ class PipelineRunner:
             ocr_texts=[o.text for o in ocr_evidence],
             enrichment=enrichment,
             style=options.get("style", "documentary_narration"),
-            force_fallback=options.get("force_fallback", False),
+            force_fallback=force_fallback,
+            representative_image=representative_image,
+            images=vlm_images,
         )
 
         report("Provenance Assembly & Completion", 100)
@@ -1097,6 +1139,20 @@ class PipelineRunner:
             except Exception:
                 exec_backend = "kaggle"
 
+        script_trace = script.provenance_trace or {}
+        actual_vlm_model = script_trace.get("actual_model")
+        if not actual_vlm_model:
+            if script.generation_method.startswith("qwen2_5_vl"):
+                actual_vlm_model = "Qwen/Qwen2.5-VL-3B-Instruct"
+            elif script.generation_method == "gemini_cloud_vlm":
+                actual_vlm_model = "gemini-2.5-flash"
+            else:
+                actual_vlm_model = "deterministic_grounded_fallback"
+
+        if script_trace.get("fallback_reason"):
+            missingness_reasons = dict(missingness_reasons)
+            missingness_reasons["vlm_fallback_reason"] = str(script_trace["fallback_reason"])
+
         provenance = ProvenanceRecord(
             sample_id=sample_id,
             modality=modality,
@@ -1108,7 +1164,7 @@ class PipelineRunner:
             ocr_method="EasyOCR",
             knowledge_source="Wikidata",
             candidate_generation_method=cand_result.method,
-            vlm_model="Qwen2.5-VL-3B-Instruct",
+            vlm_model=actual_vlm_model,
             verification_model="OpenCLIP-ViT-B-32",
             vkos_model=decision.model_name,
             vkos_features=features,

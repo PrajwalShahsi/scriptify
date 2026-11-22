@@ -20,6 +20,7 @@ from typing import List, Optional, Tuple
 import numpy as np
 from PIL import Image
 
+from scriptify.core.config import settings
 from scriptify.core.logging import get_logger
 from scriptify.models.schemas import (
     BoundingBox,
@@ -40,6 +41,22 @@ _SHARED_CLIP_MODELS = {}
 _SHARED_TEXT_EMBEDDINGS = {}
 
 
+def release_openclip_vram() -> None:
+    """Release cached OpenCLIP models from GPU VRAM before VLM loading."""
+    global _SHARED_CLIP_MODELS, _SHARED_TEXT_EMBEDDINGS
+    for key in list(_SHARED_CLIP_MODELS.keys()):
+        bundle = _SHARED_CLIP_MODELS.pop(key, None)
+        if bundle is not None:
+            model = bundle[0]
+            try:
+                model.to("cpu")
+            except Exception:
+                pass
+            del model
+            del bundle
+    _SHARED_TEXT_EMBEDDINGS.clear()
+
+
 class OpenCLIPVerifier:
     """Dual-crop visual verifier for candidate knowledge descriptions."""
 
@@ -49,6 +66,19 @@ class OpenCLIPVerifier:
         self._preprocess = None
         self._tokenizer = None
         self._initialized = False
+
+    def release_vram(self) -> None:
+        """Release instance and shared OpenCLIP GPU tensors for sequential VRAM handoff."""
+        if self._model is not None:
+            try:
+                self._model.to("cpu")
+            except Exception:
+                pass
+        self._model = None
+        self._preprocess = None
+        self._tokenizer = None
+        self._initialized = False
+        release_openclip_vram()
 
     def _load(self):
         if self._initialized and self._model is not None:
@@ -67,13 +97,8 @@ class OpenCLIPVerifier:
                 self._initialized = True
                 return True
             
-            # Check for local cached weights
-            local_weights_candidates = [
-                Path.home() / ".cache" / "huggingface" / "hub" / "models--laion--CLIP-ViT-B-32-laion2B-s34B-b79K" / "snapshots" / "1a25a446712ba5ee05982a381eed697ef9b435cf" / "open_clip_model.safetensors",
-                Path(r"C:\Users\admin\.cache\huggingface\hub\models--laion--CLIP-ViT-B-32-laion2B-s34B-b79K\snapshots\1a25a446712ba5ee05982a381eed697ef9b435cf\open_clip_model.safetensors"),
-                Path(r"D:\My Drive\Visual2Script\migration\kaggle_package\huggingface_hub\models--laion--CLIP-ViT-B-32-laion2B-s34B-b79K\snapshots\1a25a446712ba5ee05982a381eed697ef9b435cf\open_clip_model.safetensors"),
-                Path("/kaggle/input/v2s-code-and-models/huggingface_hub/models--laion--CLIP-ViT-B-32-laion2B-s34B-b79K/snapshots/1a25a446712ba5ee05982a381eed697ef9b435cf/open_clip_model.safetensors"),
-            ]
+            # Check for local cached weights via centralized portable config
+            local_weights_candidates = settings.paths.openclip_weights_candidates()
             local_weights = next((p for p in local_weights_candidates if p.exists()), None)
             pretrained = str(local_weights) if local_weights else CLIP_PRETRAINED
 
@@ -257,6 +282,14 @@ class OpenCLIPVerifier:
                 ("beach", "a photo of a beach or ocean coast"),
                 ("airplane", "a photo of an airplane or aircraft"),
                 ("signage", "a photo of a logo, sign, or billboard"),
+                ("room", "a photo of an indoor room, bedroom, or living room interior"),
+                ("workspace", "a photo of a desk setup, home office, or computer workspace"),
+                ("studio", "a photo of a creative studio or indoor recording setup"),
+                ("kitchen", "a photo of a home kitchen or dining area"),
+                ("sofa", "a photo of a sofa, couch, or lounge seating indoors"),
+                ("desk", "a photo of an indoor desk, chair, or work table"),
+                ("bookshelf", "a photo of a bookshelf or indoor shelving"),
+                ("plant", "a photo of an indoor potted plant or houseplant"),
             ]
 
             tokens = self._tokenizer([p for _, p in coarse_targets]).to(self._device)
@@ -338,6 +371,8 @@ class OpenCLIPVerifier:
                     ("bird", "a photo of a bird, parrot, macaw, eagle, or flying avian animal"),
                     ("animal", "a photo of a wild animal, mammal, dog, cat, or pet"),
                     ("nature", "a photo of nature, mountain peak, coastal beach, dense forest, or sunset"),
+                    ("indoor", "a photo of an indoor room, bedroom, living room, kitchen, or home interior"),
+                    ("workspace", "a photo of an indoor desk setup, computer monitor, home office, or creator studio"),
                     ("lifestyle", "a photo of street food, café interior, tech workstation, or fitness workout"),
                     ("sign", "a photo of a company logo, brand emblem, or signage"),
                 ]
@@ -454,6 +489,16 @@ class OpenCLIPVerifier:
                     "sunset golden hour", "ocean waves", "river valley", "scenic mountains", "tropical beach"
                 ]
                 prompts = [f"a photo of {c}" for c in concepts]
+            elif any(k in cat_lower for k in [
+                "indoor", "room", "bedroom", "living room", "kitchen", "office", "workspace", "studio",
+                "desk", "chair", "sofa", "couch", "bed", "table", "monitor", "tv", "lamp", "bookshelf",
+                "plant", "window", "keyboard", "speaker", "laptop"
+            ]):
+                concepts = [
+                    "room", "indoor room", "living room", "bedroom", "home office",
+                    "workspace", "desk setup", "studio", "kitchen", "furniture"
+                ]
+                prompts = [f"a photo of a {c}" for c in concepts]
             elif any(k in cat_lower for k in ["lifestyle", "food", "drink", "cafe", "workstation", "fitness", "sports"]):
                 concepts = [
                     "street food", "café interior", "tech workstation", "fitness workout",
