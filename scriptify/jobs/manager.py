@@ -8,11 +8,12 @@ status tracking, and result retrieval.
 from datetime import datetime, timezone
 import json
 from pathlib import Path
+import re
+import secrets
 import threading
-from typing import Any, Dict, List, Optional, Tuple
-import uuid
+from typing import Any, Dict, List, Optional, Set, Tuple
 
-from scriptify.core.config import settings
+from scriptify.core.config import resolve_public_mode, settings
 from scriptify.core.logging import get_logger
 from scriptify.execution.base import ExecutionBackend
 from scriptify.execution.kaggle import KaggleBackend
@@ -25,6 +26,20 @@ from scriptify.models.schemas import (
 )
 
 logger = get_logger("jobs.manager")
+
+_SAFE_JOB_ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
+_ACTIVE_STATUSES = (JobStatusType.PENDING, JobStatusType.SUBMITTED, JobStatusType.RUNNING)
+
+
+def _safe_child_path(base_dir: Path, filename: str) -> Path:
+    """Resolve a child path strictly inside base_dir to prevent ../ traversal."""
+    if not filename or "\x00" in filename or ".." in filename or "/" in filename or "\\" in filename:
+        raise ValueError(f"Unsafe path component: {filename!r}")
+    base_resolved = base_dir.resolve()
+    candidate = (base_resolved / filename).resolve()
+    if candidate == base_resolved or not candidate.is_relative_to(base_resolved):
+        raise ValueError(f"Resolved path escapes base directory: {filename!r}")
+    return candidate
 
 
 class JobManager:
@@ -39,6 +54,7 @@ class JobManager:
         self._lock = threading.Lock()
         self._jobs: Dict[str, JobStatusResponse] = {}
         self._job_backends: Dict[str, str] = {}
+        self._persisted_on_boot_ids: Set[str] = set()
         self._custom_backend = backend
 
         # Configure backends
@@ -75,18 +91,37 @@ class JobManager:
                 status = JobStatusResponse(**data)
                 self._jobs[status.job_id] = status
                 self._job_backends[status.job_id] = b_name
+                self._persisted_on_boot_ids.add(status.job_id)
             except Exception as exc:
                 logger.warning(f"Failed loading job record {job_file}: {exc}")
 
     def _save_job_record(self, status: JobStatusResponse):
-        job_file = self.jobs_dir / f"{status.job_id}.json"
         try:
+            job_file = _safe_child_path(self.jobs_dir, f"{status.job_id}.json")
             data = status.model_dump(mode="json")
             data["_backend"] = self._job_backends.get(status.job_id, settings.backend)
             with open(job_file, "w", encoding="utf-8") as f:
                 json.dump(data, f, indent=2)
         except Exception as exc:
             logger.error(f"Failed saving job record for {status.job_id}: {exc}")
+
+    def count_active_jobs(self) -> int:
+        """
+        Count currently active (PENDING / SUBMITTED / RUNNING) jobs from this session,
+        refreshing backend status so finished jobs release queue slots immediately.
+        """
+        with self._lock:
+            candidates = [
+                jid for jid, st in self._jobs.items()
+                if st.status in _ACTIVE_STATUSES and jid not in self._persisted_on_boot_ids
+            ]
+
+        active_count = 0
+        for jid in candidates:
+            refreshed = self.get_status(jid)
+            if refreshed is not None and refreshed.status in _ACTIVE_STATUSES:
+                active_count += 1
+        return active_count
     def _resolve_backend(self, backend_choice: Optional[str]) -> Tuple[str, ExecutionBackend]:
         if backend_choice:
             choice = backend_choice.lower()
@@ -131,12 +166,13 @@ class JobManager:
         Register a new job and dispatch to configured execution backend.
         """
         options = options or {}
-        job_id = f"job-{uuid.uuid4().hex[:12]}"
+        job_id = f"job-{secrets.token_hex(12)}"
         backend_choice, target_backend = self._resolve_backend(options.get("backend"))
         self._job_backends[job_id] = backend_choice
 
-        # Copy media into uploads if not already there
-        target_media = self.uploads_dir / f"{job_id}_{media_path.name}"
+        # Copy media into uploads under safe job-scoped filename
+        safe_media_name = Path(media_path.name).name
+        target_media = _safe_child_path(self.uploads_dir, f"{job_id}_{safe_media_name}")
         if media_path.resolve() != target_media.resolve():
             import shutil
             shutil.copy2(media_path, target_media)
@@ -176,10 +212,10 @@ class JobManager:
                 self._save_job_record(initial_status)
 
         except Exception as exc:
-            logger.error(f"Error submitting job {job_id}: {exc}")
+            logger.error(f"Error submitting job {job_id}: {exc}", exc_info=True)
             initial_status.status = JobStatusType.FAILED
             initial_status.stage = "Submission Error"
-            initial_status.error = str(exc)
+            initial_status.error = "Job submission failed." if resolve_public_mode() else str(exc)
             with self._lock:
                 self._jobs[job_id] = initial_status
                 self._save_job_record(initial_status)
@@ -190,6 +226,8 @@ class JobManager:
         """
         Query latest status of a job, checking the backend if in progress.
         """
+        if not job_id or not _SAFE_JOB_ID_RE.fullmatch(job_id):
+            return None
         with self._lock:
             cached = self._jobs.get(job_id)
 

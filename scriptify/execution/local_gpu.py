@@ -8,10 +8,11 @@ for accelerated deep learning inference (Grounding DINO, OpenCLIP, Qwen2.5-VL).
 from datetime import datetime, timezone
 import json
 from pathlib import Path
+import re
 import threading
 from typing import Any, Dict, Optional, Tuple
 
-from scriptify.core.config import settings
+from scriptify.core.config import resolve_public_mode, settings
 from scriptify.core.logging import get_logger
 from scriptify.execution.base import ExecutionBackend
 from scriptify.models.schemas import (
@@ -24,6 +25,7 @@ logger = get_logger("execution.local_gpu")
 
 # Module-level GPU execution lock so concurrent submissions serialize cleanly on one GPU
 _GPU_EXECUTION_LOCK = threading.Lock()
+_SAFE_JOB_ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
 
 
 class LocalGPUBackend(ExecutionBackend):
@@ -77,13 +79,22 @@ class LocalGPUBackend(ExecutionBackend):
         thread.start()
         return job_id
 
+    def _safe_result_file(self, job_id: str) -> Optional[Path]:
+        if not job_id or not _SAFE_JOB_ID_RE.fullmatch(job_id):
+            return None
+        base = self.results_dir.resolve()
+        candidate = (base / f"{job_id}_result.json").resolve()
+        if not candidate.is_relative_to(base):
+            return None
+        return candidate
+
     def check_status(self, job_id: str) -> JobStatusResponse:
         with self._lock:
             if job_id in self.jobs_state:
                 return self.jobs_state[job_id]
 
-        result_file = self.results_dir / f"{job_id}_result.json"
-        if result_file.exists():
+        result_file = self._safe_result_file(job_id)
+        if result_file is not None and result_file.exists():
             res = self.get_result(job_id)
             return JobStatusResponse(
                 job_id=job_id,
@@ -101,8 +112,8 @@ class LocalGPUBackend(ExecutionBackend):
         )
 
     def get_result(self, job_id: str) -> Optional[PipelineResult]:
-        result_file = self.results_dir / f"{job_id}_result.json"
-        if not result_file.exists():
+        result_file = self._safe_result_file(job_id)
+        if result_file is None or not result_file.exists():
             return None
         try:
             with open(result_file, "r", encoding="utf-8") as f:
@@ -163,7 +174,9 @@ class LocalGPUBackend(ExecutionBackend):
                     progress_callback=update_progress,
                 )
 
-            result_file = self.results_dir / f"{job_id}_result.json"
+            result_file = self._safe_result_file(job_id)
+            if result_file is None:
+                raise ValueError("Invalid job identifier for result storage.")
             with open(result_file, "w", encoding="utf-8") as f:
                 f.write(result.model_dump_json(indent=2))
 
@@ -186,6 +199,6 @@ class LocalGPUBackend(ExecutionBackend):
                     status=JobStatusType.FAILED,
                     stage="Pipeline Failed",
                     progress_pct=100,
-                    error=str(exc),
+                    error="Pipeline execution failed." if resolve_public_mode() else str(exc),
                     message="Error during GPU pipeline execution.",
                 )

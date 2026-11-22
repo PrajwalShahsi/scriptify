@@ -8,10 +8,19 @@ import pytest
 from PIL import Image
 
 from scriptify.api.app import app
+from scriptify.api.security import reset_rate_limiter
 from scriptify.execution.local_cpu import LocalCPUBackend
 from scriptify.jobs.manager import JobManager
 
 client = TestClient(app)
+
+
+@pytest.fixture(autouse=True)
+def _reset_api_rate_limiter():
+    """Keep API integration tests isolated from per-IP rate-limit buckets."""
+    reset_rate_limiter()
+    yield
+    reset_rate_limiter()
 
 
 def test_health_endpoint():
@@ -52,7 +61,7 @@ def test_submit_job_and_poll(tmp_path):
         cur = client.get(f"/api/v1/jobs/{job_id}/status").json()
         if cur.get("status") in ("COMPLETED", "FAILED", "EXECUTION_UNAVAILABLE"):
             break
-        time.sleep(0.25)
+        time.sleep(1.0)
 
 
 def test_invalid_job_status():

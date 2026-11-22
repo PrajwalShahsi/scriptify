@@ -1,4 +1,4 @@
-// Scriptify Client-Side Application (Zero-Dependency Vanilla JavaScript)
+// Scriptify Client-Side Application (Zero-Dependency Vanilla JavaScript — XSS-Hardened)
 document.addEventListener("DOMContentLoaded", () => {
   const fileInput = document.getElementById("fileInput");
   const dropzone = document.getElementById("dropzone");
@@ -7,6 +7,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const styleSelect = document.getElementById("styleSelect");
   const backendSelect = document.getElementById("backendSelect");
   const forceFallbackCheck = document.getElementById("forceFallbackCheck");
+  const accessTokenInput = document.getElementById("accessTokenInput");
 
   // Output containers
   const progressContainer = document.getElementById("progressContainer");
@@ -46,6 +47,23 @@ document.addEventListener("DOMContentLoaded", () => {
   let selectedFile = null;
   let activeJobId = null;
   let pollInterval = null;
+
+  const STRICT_QID_RE = /^Q\d+$/i;
+
+  function buildAuthHeaders() {
+    const headers = {};
+    if (accessTokenInput && accessTokenInput.value.trim()) {
+      headers["X-Access-Token"] = accessTokenInput.value.trim();
+    }
+    return headers;
+  }
+
+  function createEl(tag, className, text) {
+    const el = document.createElement(tag);
+    if (className) el.className = className;
+    if (text !== undefined && text !== null) el.textContent = String(text);
+    return el;
+  }
 
   // File Drag & Drop
   dropzone.addEventListener("click", () => fileInput.click());
@@ -98,9 +116,9 @@ document.addEventListener("DOMContentLoaded", () => {
     dropzoneText.textContent = `Selected: ${file.name} (${(file.size / (1024 * 1024)).toFixed(2)} MB)`;
     submitBtn.removeAttribute("disabled");
 
-    // Preview
-    previewMediaContainer.innerHTML = "";
-    const isVideo = file.type.startsWith("video/") || file.name.endsWith(".mp4");
+    // Preview (safe DOM creation)
+    previewMediaContainer.replaceChildren();
+    const isVideo = file.type.startsWith("video/") || /\.(mp4|mov|avi|mkv|webm)$/i.test(file.name);
 
     if (isVideo) {
       const vid = document.createElement("video");
@@ -136,12 +154,17 @@ document.addEventListener("DOMContentLoaded", () => {
     try {
       const resp = await fetch("/api/v1/jobs/submit", {
         method: "POST",
+        headers: buildAuthHeaders(),
         body: formData,
       });
 
       if (!resp.ok) {
-        const err = await resp.json();
-        throw new Error(err.detail || "Submission failed");
+        let errDetail = `Submission failed (HTTP ${resp.status})`;
+        try {
+          const err = await resp.json();
+          if (err && err.detail) errDetail = String(err.detail);
+        } catch (_) {}
+        throw new Error(errDetail);
       }
 
       const jobData = await resp.json();
@@ -168,7 +191,9 @@ document.addEventListener("DOMContentLoaded", () => {
       if (!activeJobId) return;
 
       try {
-        const res = await fetch(`/api/v1/jobs/${activeJobId}/status`);
+        const res = await fetch(`/api/v1/jobs/${encodeURIComponent(activeJobId)}/status`, {
+          headers: buildAuthHeaders(),
+        });
         if (!res.ok) return;
 
         const data = await res.json();
@@ -192,9 +217,10 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   function updateProgress(stage, pct) {
-    progressFill.style.width = `${pct}%`;
-    progressStage.textContent = stage;
-    progressPct.textContent = `${pct}%`;
+    const safePct = Math.max(0, Math.min(100, Number(pct) || 0));
+    progressFill.style.width = `${safePct}%`;
+    progressStage.textContent = String(stage || "");
+    progressPct.textContent = `${safePct}%`;
   }
 
   function renderUnavailable(message) {
@@ -218,7 +244,9 @@ document.addEventListener("DOMContentLoaded", () => {
 
   async function loadResults(jobId) {
     try {
-      const res = await fetch(`/api/v1/jobs/${jobId}/results`);
+      const res = await fetch(`/api/v1/jobs/${encodeURIComponent(jobId)}/results`, {
+        headers: buildAuthHeaders(),
+      });
       if (!res.ok) return;
 
       const data = await res.json();
@@ -233,59 +261,93 @@ document.addEventListener("DOMContentLoaded", () => {
   function renderResults(data) {
     resultsSection.style.display = "block";
 
-    // 0. Verified Knowledge Enrichment Card (when ENRICH)
+    // 0. Verified Knowledge Enrichment Card (when ENRICH) — strict DOM construction
     if (data.enrichment && data.enrichment.status === "ENRICHED") {
       enrichmentCard.style.display = "block";
       enrichmentEntityLabel.textContent = data.enrichment.entity_label || "Verified Notable Entity";
       enrichmentQidBadge.textContent = "QID: " + (data.enrichment.qid || "N/A");
       enrichmentSummary.textContent = data.enrichment.summary || "Verified record from global knowledge archives.";
-      enrichmentFactsGrid.innerHTML = "";
+      enrichmentFactsGrid.replaceChildren();
       (data.enrichment.facts || []).forEach((f) => {
-        const item = document.createElement("div");
-        item.className = "fact-item";
-        item.innerHTML = `<div class="fact-label">${f.property_label}</div><div class="fact-value">${f.value_label}</div>`;
+        const item = createEl("div", "fact-item");
+        item.appendChild(createEl("div", "fact-label", f.property_label || ""));
+        item.appendChild(createEl("div", "fact-value", f.value_label || ""));
         enrichmentFactsGrid.appendChild(item);
       });
     } else {
       enrichmentCard.style.display = "none";
     }
 
-    // 0b. Scanned Entities & Candidates Table Card
+    // 0b. Scanned Entities & Candidates Table Card — strict DOM construction
     const ranked = data.ranked_entities || [];
     if (ranked.length > 0 || (data.objects && data.objects.length > 0)) {
       entitiesCard.style.display = "block";
       const totalDet = data.objects ? data.objects.length : 0;
       entitiesCountBadge.textContent = `${ranked.length} Evaluated / ${totalDet} Detections`;
-      entitiesTableBody.innerHTML = "";
+      entitiesTableBody.replaceChildren();
 
       ranked.forEach((r) => {
         const row = document.createElement("tr");
         const cand = r.selected_candidate;
         const name = cand ? cand.label : (r.candidate_name || "Visual Detection");
         const type = cand ? (cand.description || "notable entity") : (r.object_label || "category");
-        const status = r.status || "UNRESOLVED";
-        const qidHtml = cand && cand.qid 
-          ? `<a href="https://www.wikidata.org/wiki/${cand.qid}" target="_blank" style="color: var(--accent-primary); text-decoration: underline;">${cand.qid}</a>`
-          : '<span style="color: var(--text-muted);">-</span>';
-        const score = r.resolution_score_best !== null && r.resolution_score_best !== undefined 
-          ? `${(r.resolution_score_best * 100).toFixed(1)}%` 
+        const statusText = r.status || "UNRESOLVED";
+        const score = r.resolution_score_best !== null && r.resolution_score_best !== undefined
+          ? `${(r.resolution_score_best * 100).toFixed(1)}%`
           : "N/A";
-        
-        let actionTag = '<span class="tag-unknown">UNKNOWN</span>';
-        if (cand && (r.resolution_score_best || 0) >= 0.50 && data.vkos_decision.decision === "ENRICH") {
-          actionTag = '<span class="tag-enrich">ENRICH</span>';
-        } else if (r.status === "RESOLVED_CANDIDATE" || r.status === "RESOLVED_EXACT") {
-          actionTag = '<span class="tag-skip">SKIP</span>';
-        }
 
-        row.innerHTML = `
-          <td><strong>${name}</strong></td>
-          <td style="color: var(--text-muted);">${type}</td>
-          <td>${status}</td>
-          <td>${qidHtml}</td>
-          <td><code>${score}</code></td>
-          <td>${actionTag}</td>
-        `;
+        // Col 1: Name
+        const nameTd = document.createElement("td");
+        nameTd.appendChild(createEl("strong", null, name));
+        row.appendChild(nameTd);
+
+        // Col 2: Type
+        const typeTd = createEl("td", null, type);
+        typeTd.style.color = "var(--text-muted)";
+        row.appendChild(typeTd);
+
+        // Col 3: Status
+        row.appendChild(createEl("td", null, statusText));
+
+        // Col 4: Wikidata QID (strictly validated ^Q\d+$ before linking)
+        const qidTd = document.createElement("td");
+        const rawQid = cand && cand.qid ? String(cand.qid).trim() : "";
+        if (rawQid && STRICT_QID_RE.test(rawQid)) {
+          const link = createEl("a", null, rawQid);
+          link.href = `https://www.wikidata.org/wiki/${encodeURIComponent(rawQid)}`;
+          link.target = "_blank";
+          link.rel = "noopener noreferrer";
+          link.style.color = "var(--accent-primary)";
+          link.style.textDecoration = "underline";
+          qidTd.appendChild(link);
+        } else if (rawQid) {
+          qidTd.appendChild(createEl("span", null, rawQid));
+        } else {
+          const dash = createEl("span", null, "-");
+          dash.style.color = "var(--text-muted)";
+          qidTd.appendChild(dash);
+        }
+        row.appendChild(qidTd);
+
+        // Col 5: Score
+        const scoreTd = document.createElement("td");
+        scoreTd.appendChild(createEl("code", null, score));
+        row.appendChild(scoreTd);
+
+        // Col 6: Action Tag
+        const actionTd = document.createElement("td");
+        let tagClass = "tag-unknown";
+        let tagLabel = "UNKNOWN";
+        if (cand && (r.resolution_score_best || 0) >= 0.50 && data.vkos_decision.decision === "ENRICH") {
+          tagClass = "tag-enrich";
+          tagLabel = "ENRICH";
+        } else if (r.status === "RESOLVED_CANDIDATE" || r.status === "RESOLVED_EXACT") {
+          tagClass = "tag-skip";
+          tagLabel = "SKIP";
+        }
+        actionTd.appendChild(createEl("span", tagClass, tagLabel));
+        row.appendChild(actionTd);
+
         entitiesTableBody.appendChild(row);
       });
     } else {
@@ -293,23 +355,24 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     // 1. VKOS Decision Card
-    const dec = data.vkos_decision.decision;
-    vkosCard.className = `decision-card decision-${dec}`;
-    vkosDecisionText.textContent = `VKOS: ${dec}`;
+    const rawDec = String(data.vkos_decision.decision || "UNKNOWN");
+    const safeDecClass = ["ENRICH", "SKIP", "UNKNOWN"].includes(rawDec) ? rawDec : "UNKNOWN";
+    vkosCard.className = `decision-card decision-${safeDecClass}`;
+    vkosDecisionText.textContent = `VKOS: ${rawDec}`;
     vkosProbText.textContent =
       data.vkos_decision.enrich_probability !== null
         ? `Enrich Score: ${(data.vkos_decision.enrich_probability * 100).toFixed(1)}% (Threshold: ${data.vkos_decision.threshold_used})`
         : "Uncalibrated Pilot Baseline";
     vkosReasonText.textContent = data.vkos_decision.reason || "Evaluated through selective enrichment gate.";
 
-    // Render 13 CORE features
+    // Render 13 CORE features safely via DOM nodes
     const feats = data.provenance.vkos_features || {};
-    vkosFeaturesGrid.innerHTML = "";
+    vkosFeaturesGrid.replaceChildren();
     Object.entries(feats).forEach(([k, v]) => {
-      const pill = document.createElement("div");
-      pill.className = "feature-pill";
-      const displayVal = v === null ? "null" : typeof v === "number" ? v.toFixed(3) : v;
-      pill.innerHTML = `<div class="name">${k}</div><div class="val">${displayVal}</div>`;
+      const pill = createEl("div", "feature-pill");
+      const displayVal = v === null ? "null" : typeof v === "number" ? v.toFixed(3) : String(v);
+      pill.appendChild(createEl("div", "name", k));
+      pill.appendChild(createEl("div", "val", displayVal));
       vkosFeaturesGrid.appendChild(pill);
     });
 
@@ -317,19 +380,27 @@ document.addEventListener("DOMContentLoaded", () => {
     scriptOutput.textContent = data.script.narration_script;
     scriptMeta.textContent = `Words: ${data.script.word_count} | Style: ${data.script.script_style} | Method: ${data.script.generation_method}`;
 
-    // 3. Provenance Drawer
+    // 3. Provenance Drawer — strict DOM construction
     const prov = data.provenance;
-    provDetails.innerHTML = `
-      <div><strong>Sample ID:</strong> ${prov.sample_id}</div>
-      <div><strong>Backend:</strong> ${prov.execution_backend}</div>
-      <div><strong>Detection:</strong> ${prov.detection_model}</div>
-      <div><strong>Tracking:</strong> ${prov.tracking_model || "N/A"}</div>
-      <div><strong>OCR Method:</strong> ${prov.ocr_method}</div>
-      <div><strong>Knowledge Source:</strong> ${prov.knowledge_source}</div>
-      <div><strong>OpenCLIP Verifier:</strong> ${prov.verification_model}</div>
-      <div><strong>VKOS Model:</strong> ${prov.vkos_model}</div>
-      <div><strong>Latency:</strong> ${prov.execution_latency_seconds ? prov.execution_latency_seconds + "s" : "N/A"}</div>
-    `;
+    const provEntries = [
+      ["Sample ID:", prov.sample_id],
+      ["Backend:", prov.execution_backend],
+      ["Detection:", prov.detection_model],
+      ["Tracking:", prov.tracking_model || "N/A"],
+      ["OCR Method:", prov.ocr_method],
+      ["Knowledge Source:", prov.knowledge_source],
+      ["OpenCLIP Verifier:", prov.verification_model],
+      ["VKOS Model:", prov.vkos_model],
+      ["VLM Model:", prov.vlm_model || "N/A"],
+      ["Latency:", prov.execution_latency_seconds ? `${prov.execution_latency_seconds}s` : "N/A"],
+    ];
+    provDetails.replaceChildren();
+    provEntries.forEach(([label, value]) => {
+      const rowDiv = document.createElement("div");
+      rowDiv.appendChild(createEl("strong", null, label));
+      rowDiv.appendChild(document.createTextNode(` ${value ?? "N/A"}`));
+      provDetails.appendChild(rowDiv);
+    });
 
     rawJsonPre.textContent = JSON.stringify(data, null, 2);
 

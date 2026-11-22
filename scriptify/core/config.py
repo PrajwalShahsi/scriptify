@@ -66,6 +66,41 @@ def resolve_execution_mode(default: str = "auto") -> str:
     return "auto"
 
 
+def resolve_public_mode() -> bool:
+    """Return True when SCRIPTIFY_PUBLIC_MODE enables public internet lockdown."""
+    raw = os.getenv("SCRIPTIFY_PUBLIC_MODE", "false").strip().lower()
+    return raw in ("1", "true", "yes", "on")
+
+
+def resolve_allowed_origins() -> List[str]:
+    """
+    Resolve explicit CORS allowed origins from SCRIPTIFY_ALLOWED_ORIGINS.
+    Defaults to local development origins; never combines '*' with credentials.
+    """
+    raw = os.getenv("SCRIPTIFY_ALLOWED_ORIGINS", "").strip()
+    if raw:
+        origins = [o.strip().rstrip("/") for o in raw.split(",") if o.strip() and o.strip() != "*"]
+        if origins:
+            return origins
+    return ["http://127.0.0.1:8000", "http://localhost:8000"]
+
+
+def resolve_access_token() -> Optional[str]:
+    """Resolve optional shared access token from SCRIPTIFY_ACCESS_TOKEN (None when unset)."""
+    raw = os.getenv("SCRIPTIFY_ACCESS_TOKEN", "").strip()
+    return raw if raw else None
+
+
+def resolve_max_queued_jobs() -> int:
+    """Resolve maximum concurrent pending/running jobs from SCRIPTIFY_MAX_QUEUED_JOBS (default 5)."""
+    raw = os.getenv("SCRIPTIFY_MAX_QUEUED_JOBS", "5").strip()
+    try:
+        val = int(raw)
+        return max(1, val)
+    except ValueError:
+        return 5
+
+
 def resolve_qwen_4bit() -> bool:
     """
     Determine whether Qwen2.5-VL-3B-Instruct should load in 4-bit NF4.
@@ -475,6 +510,22 @@ class Settings(BaseModel):
     @property
     def qwen_4bit(self) -> bool:
         return resolve_qwen_4bit()
+
+    @property
+    def public_mode(self) -> bool:
+        return resolve_public_mode()
+
+    @property
+    def allowed_origins(self) -> List[str]:
+        return resolve_allowed_origins()
+
+    @property
+    def access_token(self) -> Optional[str]:
+        return resolve_access_token()
+
+    @property
+    def max_queued_jobs(self) -> int:
+        return resolve_max_queued_jobs()
 
     @property
     def kaggle_username(self) -> Optional[str]:

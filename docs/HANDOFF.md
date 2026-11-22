@@ -1,15 +1,15 @@
 # Scriptify — HANDOFF (Write-Ahead State)
 
-> Last updated: 2026-11-22 22:43 IST · **Phase C COMPLETE & COMMITTED** (`42 passed, 0 failed`; local SSD Qwen cache `C:\scriptify_cache\qwen_cache`, 100 MB Cloudflare upload guard, 1-click `start_public.bat`). Ready for optional Phase D (`experiments/`).
+> Last updated: 2026-11-22 23:37 IST · **Phase C-SEC COMPLETE & COMMITTED** (`52 passed, 0 failed`; 13-stage ML pipeline at commit `15a8606` untouched). Ready for Phase C-UI.
 > Resume rule: read `GEMINI.md` → this file → continue at the first unchecked `[ ]` item.
 
 ## 1. Verified Baseline Status
 | Item | Fact (observed on disk) |
 |---|---|
-| Full 4-suite pytest (`unit` + `negative` + `integration` + `e2e`) | **42 passed, 0 failed** (30 warnings, 97.44 s; real Grounding DINO active) via `.venv` Python 3.12.9 |
-| `.venv` CUDA & core imports | `CUDA: True 2.11.0+cu128` (`torch`, `torchvision`, `fastapi`, `transformers 5.24.0`, `accelerate`, `open_clip`, `easyocr`, `supervision`, `bitsandbytes 0.50.2`, `addict`, `yapf`, `pycocotools`, `pytest`, `modal`; RTX 3060 12 GB) |
+| Full 4-suite pytest (`unit` + `negative` + `integration` + `e2e`) | **52 passed, 0 failed** (29 warnings, 160.67 s; real Grounding DINO active + 10 security hardening tests) via `.venv` Python 3.12.9 |
+| `.venv` CUDA & core imports | `CUDA: True 2.11.0+cu128` (`torch`, `torchvision`, `fastapi`, `transformers 5.24.0`, `accelerate`, `open_clip`, `easyocr`, `supervision`, `bitsandbytes 0.50.2`, `addict`, `yapf`, `pycocotools`, `pytest`, `modal`, `pip-audit`; RTX 3060 12 GB) |
 | Local SSD Qwen Cache | `C:\scriptify_cache\qwen_cache` (24 files, `7,522,024,452` B / `7.01 GB`, 100% match with read-only `Visual2Script`), configured in `.env` (`SCRIPTIFY_QWEN_CACHE_DIR`) |
-| Git commits | `deb2766` (baseline) → `b324037` (Phase A, 38/38) → `15a8606` (Phase B, 41/41) → **Phase C** (`42/42 passed`, see `git log -n 1`) |
+| Git commits | `deb2766` (baseline) → `b324037` (Phase A, 38/38) → `15a8606` (Phase B, 41/41) → `fe2bada` (Phase C, 42/42) → **Phase C-SEC** (`52/52 passed`, see `git log -n 1`) |
 | Stage 1 file move | `PERCEPTION_AND_ENTITY_RESOLUTION_DIAGNOSTIC_AUDIT.md` → `docs/archive/` (58,281 B) |
 
 ## 2. LOCKED Modules / Invariants (do not modify without a verified bug)
@@ -126,9 +126,37 @@
   - Ran `.\.venv\Scripts\python.exe -m pytest tests/unit/ tests/negative/ tests/integration/ tests/e2e/ -v`: **42 passed, 0 failed** (30 warnings, 97.44 s).
   - Verified `git status` excludes `.env`, `C:\scriptify_cache`, `.venv`, `data/`, and weights, and committed (`phase-c: add 100MB upload guard, local SSD cache support, and 1-click Cloudflare start_public.bat`).
 
+### Phase C-SEC — Security Audit & Web-Layer Hardening (COMPLETE)
+- [x] **C-SEC.1 — Read-Only Security Audit (`docs/SECURITY_AUDIT.md`):**
+  - Full tracked files (77) + `git log -p --all` secret scan: **0 leaked secrets**; `.env` and `data/` confirmed gitignored & untracked.
+  - Full route, auth, input surface, path-traversal, CORS, CSP/header, and `innerHTML` XSS audit documented as `SEC-01`–`SEC-08` in `docs/SECURITY_AUDIT.md`.
+  - `pip-audit` in `.venv`: **0 CVEs** in all web-facing runtime packages (`fastapi 0.165.0`, `starlette 1.10.0`, `uvicorn 0.54.0`, `python-multipart 0.0.34`, `pillow 13.0.0`, `jinja2 3.1.6`); only build tools (`pip 24.3.1`, `setuptools 78.1.0`) flagged (not exposed at HTTP runtime; ML/CUDA packages frozen).
+- [x] **C-SEC.2 — Strict Upload, Magic-Byte & Path-Traversal Defense (`scriptify/api/security.py`, `scriptify/api/routes.py`, `scriptify/jobs/manager.py`, `scriptify/execution/local_gpu.py`, `scriptify/execution/local_cpu.py`):**
+  - Save uploads under server-generated CSPRNG UUID filename (`upload_<24hex><ext>`) + allowlisted extension (`.jpg`, `.jpeg`, `.png`, `.webp`, `.mp4`, `.mov`, `.avi`, `.mkv`, `.webm`), ignoring user-supplied filenames.
+  - Validate real file magic bytes (reject HTML/SVG/scripts/executables/mismatched types with HTTP `415`).
+  - Preserve streaming `SCRIPTIFY_MAX_UPLOAD_MB` (default `100` MB → HTTP `413`).
+  - Validate `job_id` with strict regex + `.resolve().is_relative_to(...)` on all job/result/media path lookups; block `../` traversal (`400`/`404`).
+- [x] **C-SEC.3 — Rate Limiting & GPU Queue Cap (`scriptify/api/security.py`, `scriptify/api/routes.py`, `scriptify/jobs/manager.py`):**
+  - Thread-safe per-IP sliding-window rate limiter (`CF-Connecting-IP` honored ONLY when direct peer is loopback `127.0.0.1` / `::1`) capping `/api/v1/jobs/submit` (`5/min` → HTTP `429` + `Retry-After`) and status/results polling (`60/min`), with `reset_rate_limiter()` test hook.
+  - Enforce max active/queued job cap (`SCRIPTIFY_MAX_QUEUED_JOBS`, default `5` → HTTP `503`), excluding stale pre-boot disk records and refreshing active jobs.
+- [x] **C-SEC.4 — XSS Elimination & Strict Input Schema Validation (`scriptify/web/static/js/app.js`, `scriptify/web/templates/index.html`, `scriptify/web/static/css/style.css`, `scriptify/api/security.py`, `scriptify/api/routes.py`):**
+  - Eliminated ALL `innerHTML` sinks in `app.js` using safe DOM nodes (`document.createElement` + `textContent` + `.replaceChildren()`), strict `^Q\d+$` QID link validation, and `rel="noopener noreferrer"`.
+  - Strictly validate `style`, `backend`, `max_objects` via `JobSubmitOptions` (`extra="forbid"`, Literal allowlists, `1 <= max_objects <= 20`).
+- [x] **C-SEC.5 — Optional Access Token Gate, Route Cleanup, CORS, Security Headers & Public Mode (`scriptify/api/app.py`, `scriptify/api/routes.py`, `scriptify/core/config.py`, `start_public.bat`):**
+  - Removed public `GET /api/v1/jobs` job listing; hardened `/media/{filename:path}` (disabled in public mode); upgraded `job_id` entropy to `secrets.token_hex(12)` (96-bit).
+  - Optional `SCRIPTIFY_ACCESS_TOKEN` (`hmac.compare_digest` on `X-Access-Token` header → HTTP `401`, conditional UI input `#accessTokenInput` only when set).
+  - Explicit `SCRIPTIFY_ALLOWED_ORIGINS` CORS (`allow_credentials=False`, never wildcard + credentials).
+  - Security headers middleware (`X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, `Permissions-Policy`, UI-compatible `Content-Security-Policy`).
+  - `SCRIPTIFY_PUBLIC_MODE` (`false` locally, `true` in `start_public.bat`): disables `/docs`, `/redoc`, `/openapi.json`, enforces `debug=False`, and returns generic `{"detail": "Internal server error"}` on unhandled 500s (logging traceback server-side).
+- [x] **C-SEC.6 — Web Dependency Patching:** `pip-audit` reported **0 CVEs** in all web-facing runtime packages (`fastapi`, `starlette`, `uvicorn`, `python-multipart`, `pillow`, `jinja2`); zero packages upgraded (ML/CUDA frozen).
+- [x] **C-SEC.7 — Automated Security Tests & Full 4-Suite Verification (`tests/integration/test_security_hardening.py`):**
+  - Added 10 security integration tests in `tests/integration/test_security_hardening.py` (all 10 passed).
+  - Ran full 4-suite `pytest` (`tests/unit/ tests/negative/ tests/integration/ tests/e2e/ -v`): **52 passed, 0 failed** (29 warnings, 160.67 s).
+  - Updated `docs/HANDOFF.md` & `docs/SECURITY_AUDIT.md` and committed cleanly (`phase-c-sec: web-layer security hardening, XSS/upload/path-traversal defense, rate limiting, and audit report`).
+
 ### Phase D — Isolated Research Paper Evaluation Pack in `experiments/` (NEXT / OPTIONAL)
 - [ ] Keep all production pipeline modules (`scriptify/**` at commit `15a8606`) strictly frozen.
 - [ ] Build isolated evaluation/benchmarking scripts and reproducible tables/figures under `experiments/` (preserving the 13 CORE VKOS features, `UNCALIBRATED_PILOT_ESTIMATE` status, and keeping `TEST = 1,500` sealed).
 
 ## 5. Next Exact Step
-Wait for user direction on **Phase D (Isolated Research Paper Evaluation Pack in `experiments/`)**.
+Ready for **Phase C-UI** (or optional **Phase D (`experiments/`)**) per user direction.

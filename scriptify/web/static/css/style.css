@@ -168,7 +168,7 @@ label {
   font-weight: 500;
 }
 
-select, input[type="text"] {
+select, input[type="text"], input[type="password"] {
   width: 100%;
   padding: 0.65rem 0.85rem;
   background-color: var(--bg-secondary);

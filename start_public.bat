@@ -2,6 +2,7 @@
 setlocal EnableExtensions
 cd /d "%~dp0"
 set PYTHONPATH=%~dp0
+set SCRIPTIFY_PUBLIC_MODE=true
 
 echo ========================================================
 echo Scriptify 1-Click Public Launcher (FastAPI + Cloudflare)
@@ -9,6 +10,7 @@ echo Project Root : %~dp0
 echo Local Server : http://127.0.0.1:8000
 echo Health Check : http://127.0.0.1:8000/api/v1/health
 echo Upload Guard : 100 MB max per file (Cloudflare Quick Tunnel)
+echo Public Mode  : ENABLED (docs disabled, rate-limited, CSP active)
 echo ========================================================
 
 if not exist ".\.venv\Scripts\python.exe" (
@@ -60,7 +62,7 @@ if %ERRORLEVEL% EQU 0 (
     echo [INFO] Scriptify Server is already running on http://127.0.0.1:8000
 ) else (
     echo [INFO] Launching Scriptify Server in dedicated window "Scriptify Server"...
-    start "Scriptify Server" cmd /k "cd /d "%~dp0" && set PYTHONPATH=%~dp0 && ".\.venv\Scripts\python.exe" -m uvicorn scriptify.api.app:app --host 127.0.0.1 --port 8000"
+    start "Scriptify Server" cmd /k "cd /d "%~dp0" && set PYTHONPATH=%~dp0 && set SCRIPTIFY_PUBLIC_MODE=true && ".\.venv\Scripts\python.exe" -m uvicorn scriptify.api.app:app --host 127.0.0.1 --port 8000"
 )
 
 REM 3. Wait cleanly until http://127.0.0.1:8000/api/v1/health responds

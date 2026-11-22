@@ -69,6 +69,13 @@
           </label>
         </div>
 
+        {% if access_token_required %}
+        <div class="form-group">
+          <label for="accessTokenInput">Access Token</label>
+          <input type="password" id="accessTokenInput" placeholder="Enter shared access token" autocomplete="off">
+        </div>
+        {% endif %}
+
         <button id="submitBtn" class="btn" disabled>
           Execute Scriptify Pipeline
         </button>
