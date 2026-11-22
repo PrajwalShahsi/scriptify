@@ -10,6 +10,7 @@ OCR are present, proposes generic categories with specific_identity_proposed=Fal
 under grounded_perceptual_fallback.
 """
 
+import re
 from typing import Any, List, Optional, Tuple
 from scriptify.core.logging import get_logger
 from scriptify.models.schemas import (
@@ -47,16 +48,25 @@ def classify_candidate_type(name: str, context: str = "") -> str:
         "temple", "fort", "skyscraper", "historic fort",
         "university", "institute", "college", "school", "hospital", "museum", "library",
         "car", "automobile", "sedan", "vehicle", "bus", "truck", "commercial vehicle", "suv",
-        "motorcycle", "bike", "bicycle", "scooter",
+        "motorcycle", "bike", "bicycle", "scooter", "mountain bike", "road bike", "commuter bike",
         "bird", "avian bird", "flying bird", "animal", "mammal", "wild animal", "pet animal", "pet", "dog", "cat",
         "airplane", "aircraft", "commercial airliner", "fighter jet", "plane", "boat", "train",
         "monument", "historic building", "object", "item", "superhero", "salient visual object",
         "nature", "landscape", "food", "drink", "street food", "scene", "lifestyle",
         "mountain", "ocean", "river", "sky", "beach", "forest", "valley", "sunset",
         "street", "road", "highway", "stadium", "restaurant", "sign", "billboard", "logo",
+        "room", "indoor room", "living room", "bedroom", "home office", "office",
+        "workspace", "desk setup", "studio", "kitchen", "furniture", "interior",
+        "desk", "chair", "sofa", "couch", "bed", "table", "monitor", "tv", "lamp",
+        "bookshelf", "plant", "potted plant", "window", "keyboard", "speaker", "laptop",
     }
     if nl in GENERIC_BASELINE_NAMES:
         return "generic_category"
+
+    def _matches_indicator(text: str, term: str) -> bool:
+        if len(term) <= 4:
+            return re.search(rf"\b{re.escape(term)}\b", text) is not None
+        return term in text
 
     # 1. person_or_figure (athletes, public figures, superheroes, celebrities)
     person_indicators = [
@@ -84,7 +94,7 @@ def classify_candidate_type(name: str, context: str = "") -> str:
         "ntorq", "rr 310", "continental gt", "classic 350", "bullet 350", "auto-rickshaw",
         "mahindra thar", "thar", "tata safari", "safari", "adventure touring"
     ]
-    if any(k in nl for k in vehicle_indicators):
+    if any(_matches_indicator(nl, k) for k in vehicle_indicators):
         return "vehicle_or_bike"
 
     # 3. species_or_animal (wildlife, pets, birds, marine life)
@@ -503,69 +513,8 @@ class CandidateGenerator:
         """
         results = []
 
-        # 0. Clean Media Metadata / Filename Context (when legitimate)
-        if media_name:
-            media_lower = media_name.lower()
-            metadata_cands: List[EntityCandidate] = []
-            if any(w in media_lower for w in ["spider-man", "spiderman", "peter parker"]):
-                metadata_cands.append(
-                    EntityCandidate(
-                        name="Spider-Man",
-                        candidate_type="fictional_character_or_superhero",
-                        source="media_metadata_grounding",
-                        confidence=0.96,
-                        rationale=f"Legitimate media metadata evidence in '{media_name}'.",
-                    )
-                )
-            if any(w in media_lower for w in ["hulk", "bruce banner"]):
-                metadata_cands.append(
-                    EntityCandidate(
-                        name="The Hulk",
-                        candidate_type="fictional_character_or_superhero",
-                        source="media_metadata_grounding",
-                        confidence=0.96,
-                        rationale=f"Legitimate media metadata evidence in '{media_name}'.",
-                    )
-                )
-            if any(w in media_lower for w in ["ferrari", "488 spider", "ferrari spyder"]):
-                metadata_cands.append(
-                    EntityCandidate(
-                        name="Ferrari 488 Spider",
-                        candidate_type="vehicle_or_bike",
-                        source="media_metadata_grounding",
-                        confidence=0.96,
-                        rationale=f"Legitimate media metadata evidence in '{media_name}'.",
-                    )
-                )
-            if any(w in media_lower for w in ["ronaldo", "cr7"]):
-                metadata_cands.append(
-                    EntityCandidate(
-                        name="Cristiano Ronaldo",
-                        candidate_type="person_or_figure",
-                        source="media_metadata_grounding",
-                        confidence=0.96,
-                        rationale=f"Legitimate media metadata evidence in '{media_name}'.",
-                    )
-                )
-            if any(w in media_lower for w in ["macaw", "ara macao"]):
-                metadata_cands.append(
-                    EntityCandidate(
-                        name="scarlet macaw",
-                        candidate_type="species_or_animal",
-                        source="media_metadata_grounding",
-                        confidence=0.96,
-                        rationale=f"Legitimate media metadata evidence in '{media_name}'.",
-                    )
-                )
-
-            if metadata_cands:
-                meta_res = CandidateGenerationResult(
-                    candidates=metadata_cands,
-                    method="media_metadata_grounding",
-                    specific_identity_proposed=True,
-                    source_evidence=[f"Media Filename: '{media_name}'"],
-                )
-                results.append((None, None, meta_res))
+        # Note: media_name is accepted for caller compatibility only — never used for
+        # hardcoded filename entity shortcuts. Discovery relies 100% on visual + OCR evidence.
 
         # 1. Prominent scene text / signage candidates
         if all_ocr:

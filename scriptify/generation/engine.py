@@ -44,14 +44,69 @@ logger = get_logger("generation.engine")
 
 # Module-level singleton cache: {(model_source, use_4bit): (model, processor)}
 _SHARED_QWEN_MODELS: Dict[Tuple[str, bool], Tuple[Any, Any]] = {}
+# Cached per-model LogitsProcessorList blocking CJK/fullwidth tokens (built once at load time)
+_SHARED_QWEN_LOGITS_PROCESSORS: Dict[str, Any] = {}
+
+_NON_LATIN_CJK_RE = re.compile(r"[\u3000-\u303f\u4e00-\u9fff\uff00-\uffef]")
+
+
+def collect_non_latin_token_ids(tokenizer: Any) -> List[int]:
+    """
+    Scan tokenizer.get_vocab() once to collect CJK & fullwidth token IDs
+    (U+3000-U+303F, U+4E00-U+9FFF, U+FF00-U+FFEF). Decodes byte-BPE tokens via
+    batch_decode when available so UTF-8 byte-mapped CJK tokens are reliably caught.
+    """
+    vocab = tokenizer.get_vocab()
+    if not vocab:
+        return []
+
+    items = list(vocab.items())
+    ids = [int(tid) for _, tid in items]
+
+    if hasattr(tokenizer, "batch_decode"):
+        try:
+            decoded = tokenizer.batch_decode([[tid] for tid in ids], skip_special_tokens=False)
+            return sorted({tid for tid, text in zip(ids, decoded) if text and _NON_LATIN_CJK_RE.search(text)})
+        except Exception as exc:
+            logger.debug(f"batch_decode CJK vocab scan failed ({exc}); falling back to raw vocab keys.")
+
+    return sorted({int(tid) for tok_str, tid in items if isinstance(tok_str, str) and _NON_LATIN_CJK_RE.search(tok_str)})
+
+
+class _BlockNonLatinLogitsProcessor:
+    """
+    Lightweight LogitsProcessor that masks CJK / fullwidth token logits to -inf
+    during generation so Qwen2.5-VL-3B outputs strictly clean English scripts.
+    """
+
+    def __init__(self, banned_token_ids: List[int]):
+        self.banned_token_ids: List[int] = sorted(set(int(i) for i in banned_token_ids if i >= 0))
+        self._device_index_cache: Dict[Tuple[Any, int], Any] = {}
+
+    def __call__(self, input_ids: Any, scores: Any) -> Any:
+        if not self.banned_token_ids:
+            return scores
+        import torch
+
+        vocab_size = int(scores.shape[-1])
+        cache_key = (scores.device, vocab_size)
+        idx_tensor = self._device_index_cache.get(cache_key)
+        if idx_tensor is None:
+            valid_ids = [i for i in self.banned_token_ids if i < vocab_size]
+            idx_tensor = torch.tensor(valid_ids, dtype=torch.long, device=scores.device)
+            self._device_index_cache[cache_key] = idx_tensor
+        if idx_tensor.numel() > 0:
+            scores.index_fill_(dim=-1, index=idx_tensor, value=float("-inf"))
+        return scores
 
 
 def release_qwen_vram() -> None:
     """Release cached Qwen2.5-VL model/processor from GPU VRAM (utility for tests/cleanup)."""
-    global _SHARED_QWEN_MODELS
+    global _SHARED_QWEN_MODELS, _SHARED_QWEN_LOGITS_PROCESSORS
     for key in list(_SHARED_QWEN_MODELS.keys()):
         bundle = _SHARED_QWEN_MODELS.pop(key, None)
         del bundle
+    _SHARED_QWEN_LOGITS_PROCESSORS.clear()
     gc.collect()
     try:
         import torch
@@ -97,8 +152,8 @@ def _clean_vlm_output(text: str) -> str:
     if not cleaned:
         return ""
 
-    # 1. Strip any unclosed bracket fragment at the end (e.g. "[Visual Cue: slow pan" or "[Visual Cue:")
-    cleaned = re.sub(r"\s*\[[^\]]*$", "", cleaned).rstrip()
+    # 1. Strip any unclosed bracket fragment on the final line only (e.g. "[Visual Cue: slow pan" or "[Visual Cue:")
+    cleaned = re.sub(r"[ \t]*\[[^\]\n]*$", "", cleaned).rstrip()
 
     # 2. If text ends cleanly with terminal punctuation or a closed cue tag, keep it
     if not cleaned:
@@ -372,6 +427,21 @@ class ScriptEngine:
         model = Qwen2_5_VLForConditionalGeneration.from_pretrained(model_source, **load_kwargs)
         model.eval()
 
+        # Build & cache CJK/fullwidth logit-blocking processor ONCE at load time
+        if model_source not in _SHARED_QWEN_LOGITS_PROCESSORS:
+            try:
+                from transformers import LogitsProcessorList
+
+                tok = getattr(processor, "tokenizer", processor)
+                banned_ids = collect_non_latin_token_ids(tok)
+                if banned_ids:
+                    _SHARED_QWEN_LOGITS_PROCESSORS[model_source] = LogitsProcessorList(
+                        [_BlockNonLatinLogitsProcessor(banned_ids)]
+                    )
+                    logger.info(f"Cached _BlockNonLatinLogitsProcessor masking {len(banned_ids)} CJK/fullwidth tokens.")
+            except Exception as exc:
+                logger.warning(f"Could not initialize CJK logit guard: {exc}")
+
         _SHARED_QWEN_MODELS[cache_key] = (model, processor)
         logger.info(
             f"Loaded Qwen/Qwen2.5-VL-3B-Instruct successfully (quantization={'nf4_4bit' if use_4bit else 'float16'})."
@@ -425,16 +495,24 @@ class ScriptEngine:
         }
         max_new_tokens = max_tokens_by_style.get(style, 420)
 
+        logits_processor = _SHARED_QWEN_LOGITS_PROCESSORS.get(model_source)
+
         generated_ids = None
         try:
+            gen_kwargs: Dict[str, Any] = {
+                "max_new_tokens": max_new_tokens,
+                "do_sample": True,
+                "temperature": 0.65,
+                "top_p": 0.9,
+                "repetition_penalty": 1.08,
+            }
+            if logits_processor is not None:
+                gen_kwargs["logits_processor"] = logits_processor
+
             with torch.inference_mode():
                 generated_ids = model.generate(
                     **proc_inputs,
-                    max_new_tokens=max_new_tokens,
-                    do_sample=True,
-                    temperature=0.65,
-                    top_p=0.9,
-                    repetition_penalty=1.08,
+                    **gen_kwargs,
                 )
             input_len = proc_inputs["input_ids"].shape[1]
             trimmed_ids = generated_ids[:, input_len:]
@@ -586,6 +664,7 @@ class ScriptEngine:
             "- Use [Visual Cue: ...] tags to guide framing and attention.",
             "- AVOID robotic boilerplate (never say 'The visual composition focuses on...' or 'Archival records reveal...').",
             "- STRICTLY FORBIDDEN: NEVER invent pet names, fictional character names, or nicknames (for example, never invent names like 'Maco', 'Max', 'Buddy', etc.).",
+            "- Write strictly in natural English only (no foreign-language words).",
             "- NEVER invent brand names, model numbers, species names, locations, people, or historical facts that are not explicitly listed under Verified Facts below.",
             "- Finish cleanly with a complete closing sentence or call-to-action; never end mid-sentence or with an unclosed [Visual Cue: tag.",
             f"- Media Modality: {modality.value.upper()}.",

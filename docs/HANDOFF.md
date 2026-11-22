@@ -1,14 +1,14 @@
 # Scriptify — HANDOFF (Write-Ahead State)
 
-> Last updated: 2026-11-22 19:25 IST · Starting Phase A Polish (`A7`–`A9`) → Phase B 13-Stage Live E2E Verification (`B1`–`B3`).
+> Last updated: 2026-11-22 20:51 IST · **Phase B COMPLETE & COMMITTED** (`41 passed, 0 failed`; real Grounding DINO CUDA shim, 13-stage E2E verified, CJK logit guard, clean visual discovery). Ready for Phase C when requested.
 > Resume rule: read `GEMINI.md` → this file → continue at the first unchecked `[ ]` item.
 
 ## 1. Verified Baseline Status
 | Item | Fact (observed on disk) |
 |---|---|
-| Canonical test cmd `.\.venv\Scripts\python.exe -m pytest tests/unit/ tests/negative/ -v` | **22 passed** (2 warnings, 41.31 s) via `.venv` Python 3.12.9 |
-| `.venv` CUDA & core imports | `CUDA: True 2.11.0+cu128` (`torch`, `torchvision`, `fastapi`, `transformers`, `accelerate`, `open_clip`, `easyocr`, `supervision`, `bitsandbytes`, `pytest`, `modal` all verified; RTX 3060 12 GB, driver 621.24 / CUDA UMD 13.5) |
-| Git baseline commit | `deb2766` (`baseline: pre-refactor snapshot before Qwen, indoor scenes, and Modal`, 73 tracked files; excludes `.venv/`, `data/`, weights, secrets) |
+| Full 4-suite pytest (`unit` + `negative` + `integration` + `e2e`) | **41 passed, 0 failed** (23 warnings, 79.25 s; real Grounding DINO active) via `.venv` Python 3.12.9 |
+| `.venv` CUDA & core imports | `CUDA: True 2.11.0+cu128` (`torch`, `torchvision`, `fastapi`, `transformers 5.24.0`, `accelerate`, `open_clip`, `easyocr`, `supervision`, `bitsandbytes 0.50.2`, `addict`, `yapf`, `pycocotools`, `pytest`, `modal`; RTX 3060 12 GB) |
+| Git commits | `deb2766` (baseline) → `b324037` (Phase A, 38/38 passed) → **Phase B** (`41/41 passed`, see `git log -n 1`) |
 | Stage 1 file move | `PERCEPTION_AND_ENTITY_RESOLUTION_DIAGNOSTIC_AUDIT.md` → `docs/archive/` (58,281 B) |
 
 ## 2. LOCKED Modules / Invariants (do not modify without a verified bug)
@@ -76,22 +76,40 @@
   - Add module-level `_GPU_EXECUTION_LOCK = threading.Lock()` serializing concurrent GPU pipeline runs cleanly on single-GPU hosts.
 - [x] **A9 — Full 4-Suite Pytest & Clean Phase A Git Commit**:
   - Ran `.\.venv\Scripts\python.exe -m pytest tests/unit/ tests/negative/ tests/integration/ tests/e2e/ -v`: **38 passed, 0 failed** (12 warnings, 69.84 s — 26 unit + 5 negative + 6 integration + 1 e2e).
-  - Phase A committed cleanly (see commit hash in Section 1 / git log).
+  - Committed cleanly at **`b324037`** (`13 files changed, 1575 insertions(+), 220 deletions(-)`).
 
-### Phase B — Full 13-Stage Live End-to-End Verification Gate (uncommitted for review)
-- [ ] **B1 — Build & Run `tools/verify_13_stages_e2e.py`** (`local_gpu`, `EXECUTION_MODE=auto`, single Python process so Qwen loads once and stays warm):
-  - Case 1 — Wildlife Image (`ENRICH`): `data/uploads/download.webp` (Macaw → `Red-and-green Macaw` / `Q739089`, single entity, Qwen script).
-  - Case 2 — Panning Walkaround Video: `data/uploads/WhatsApp Video 2026-11-02 at 4.57.09 PM.mp4` (6 keyframes, ByteTrack, EasyOCR, Fortuner/Aprilia/Royal Enfield/Pulsar, zero `Tata Safari`/`Sports Car`/`Heritage Palace Varoš`, chronological Qwen script).
-  - Case 3 — Everyday Indoor Room/Desk Scene (`SKIP`/`UNKNOWN`): realistic unbranded indoor room test fixture (`data/uploads/test_indoor_room_fixture.jpg`, zero `palace`/`castle`, zero nicknames, zero `"road presence on this build"`, natural Qwen script).
-  - Case 4 — Live FastAPI `TestClient` upload → poll → `PipelineResult` schema & honest provenance check (`/api/v1/jobs/submit`, `/status`, `/results`).
-- [ ] **B2 — Surgical Fixes (if any bug is exposed in B1)** + re-verify affected case & pytest.
-- [ ] **B3 — Record full 13-stage verification table, timings, peak VRAM & scripts in `docs/HANDOFF.md` and STOP (uncommitted).**
+### Phase B — Full 13-Stage Live End-to-End Verification Gate (COMPLETE)
+- [x] **B1 — Built & Ran `tools/verify_13_stages_e2e.py`** (`local_gpu`, `EXECUTION_MODE=auto`, single process; JSON trace saved to `data/results/phase_b_13_stage_verification.json`).
+- [x] **B2 — Surgical Fixes Exposed by Live B1 Runs & Re-Verified (`39 passed, 0 failed`):**
+  1. Installed missing Grounding DINO deps (`addict 2.4.0`, `yapf 0.43.0`, `pycocotools 2.0.11`) into `.venv` + added `transformers 5.24.0` runtime shims (`BertModel.get_extended_attention_mask`, `invert_attention_mask`, `BertEmbeddings.forward` `past_key_values_length`→`cache_length`, `BertEncoder.forward` `past_key_values`→`cache`) in `scriptify/perception/detection.py` (read-only `Visual2Script` untouched). Real Grounding DINO now loads & runs on CUDA.
+  2. Fixed `"dio"` substring collision inside `"studio"` (which falsely classified indoor `"studio"` as Honda Dio `Motor Scooter` / `ENRICH`): added indoor terms + `mountain bike`/`road bike`/`commuter bike` to `GENERIC_BASELINE_NAMES` in `generator.py` & `ensemble.py`, and switched short brand/vehicle checks to `\b...\b` word boundaries in `generator.py` and `runner.py`.
+  3. Fixed `_clean_vlm_output()` regex in `engine.py` to strip unclosed `[` ONLY on the final line (`[ \t]*\[[^\]\n]*$`), preventing mid-script bracket typos from truncating the script, and added English-only guidance.
+  4. Filtered whole-frame low-confidence background venue overlays (`area > 0.70`, `conf < 0.55`, incl. `kitchen`/`church`) **pre-NMS** in `detection.py` so whole-frame `kitchen` never suppresses foreground `person` (Hulk) or vehicles during Class-Agnostic NMS.
+  5. Changed `"Vespa"` → `"Vespa scooter"` in `openclip.py` so Wikidata resolves `Piaggio Vespa` (1946) instead of `Vespa` wasp/hornet genus.
+- [x] **B3 — Final 13-Stage Live Verification Summary (RTX 3060 12 GB, `EXECUTION_MODE=auto`, 4-bit NF4):**
 
-### Phase C — Modal Deployment (no change to `start_server.bat`)
+| Case | Modality / Media | Stage 2 Detections | Stage 8/12 Enriched Entity | Stage 10/11 VKOS (13 feats) | Stage 13 VLM + Words | Qwen Load → Infer (Warm?) | Peak VRAM (Alloc / Res) |
+|---|---|---|---|---|---|---|---|
+| **Case 1** Wildlife (`ENRICH`) | Image `download.webp` | 1 (`bird` 0.414, prom 0.62) | `Red-and-green Macaw` (`Q739089`, 3 facts, single entity) | `ENRICH` (`0.9308`, uncalibrated) | `Qwen/Qwen2.5-VL-3B-Instruct` (`4bit`), 141w | **43.05 s** cold → `10.01 s` | `2.42 / 2.47 GB` |
+| **Case 2** Panning Video | Video `WhatsApp Video...mp4` (6/6 KFs) | 29 (`suv`, `motorcycle`, `sportbike`, `scooter`, `bike`) | `Toyota Fortuner` (`Q1424419`) + `Aprilia RS 457`, `Pulsar 200NS`, `Vespa` (1946); 0 `Tata Safari`/`Sports Car`/`Palace` | `ENRICH` (`0.9295`, `KEYFRAME_ANCHORED_OBSERVATION`) | `Qwen/Qwen2.5-VL-3B-Instruct` (`4bit`), 305w | **0.004 s** warm → `20.67 s` | `3.30 / 3.38 GB` |
+| **Case 3** Indoor Desk (Fixture, post B4–B6) | Image `test_indoor_room_fixture.jpg` | 6 (`desk`, `chair`, `window`, `bookshelf`, `tv`, `signage`; 0 `mosque`/`kitchen`/`palace`/`castle`) | `None` (unverified brands withheld) | `UNKNOWN` (`0.0`, uncalibrated) | `Qwen/Qwen2.5-VL-3B-Instruct` (`4bit`), 264w (0 CJK) | Cold (`25,857` CJK tokens masked) | `2.39 / 2.47 GB` |
+| **Case 4** FastAPI `TestClient` | HTTP `submit`→`status`→`results` (`job-91aaa5385630`) | Indoor fixture (`local_gpu`) | `None` (withheld) | `UNKNOWN`, valid `PipelineResult` (13 feats) | `Qwen/Qwen2.5-VL-3B-Instruct` (`4bit`), 170w (`instagram_reel`) | Warm (`25.94 s` total HTTP) | Shared process |
+
+- [x] **B4 — Guarantee 100% English Output (`scriptify/generation/engine.py`, `tests/unit/test_phase_a_fixes.py`):** Added `collect_non_latin_token_ids()` + `_BlockNonLatinLogitsProcessor` cached once at model load time (scans 151,665 byte-BPE tokens via `batch_decode`, masking **25,857** CJK/fullwidth tokens in `\u3000-\u303f`, `\u4e00-\u9fff`, `\uff00-\uffef` to `-inf` during `model.generate(...)`) + unit test `test_block_non_latin_logits_processor_masks_cjk_only`.
+- [x] **B5 — Clean Up Pre-NMS Venue Filter (`scriptify/perception/detection.py`):** Added `"mosque"`, `"temple"`, `"church"` to `pre_nms_venue_labels` (and `venue_labels`) for `area > 0.70`, `conf < 0.55`; verified live pre-NMS drop of whole-frame `kitchen` (`area=0.986, conf=0.453`) and `mosque` (`area=0.986, conf=0.296`).
+- [x] **B6 — Remove Hardcoded Filename Shortcuts (`scriptify/candidates/generator.py`, `tests/unit/test_phase_a_fixes.py`):** Removed legacy `media_metadata_grounding` filename substring rules (`spider-man`, `hulk`, `ferrari`, `ronaldo`, `macaw`); entity discovery relies 100% on real visual + OCR evidence + unit test `test_candidate_generator_has_no_filename_shortcuts`.
+- [x] **B7 — Re-Verified & Committed Phase B:**
+  - All 4 pytest suites (`unit` + `negative` + `integration` + `e2e`): **41 passed, 0 failed** (23 warnings, 79.25 s).
+  - Live Case 3 indoor GPU verification (`local_gpu`, `EXECUTION_MODE=auto`): 6 clean detections (0 `mosque`/`temple`/`church`/`palace`/`castle`/`kitchen`), `UNKNOWN` (`0.0`, 13 VKOS features), `enrichment=None`, `Qwen/Qwen2.5-VL-3B-Instruct` (`qwen2_5_vl_3b_4bit`), 264 words, **0 CJK/fullwidth chars**, `2.39 / 2.47 GB` peak VRAM.
+  - Committed cleanly (`phase-b: real Grounding DINO CUDA shim, 13-stage E2E verified, CJK logit guard, clean visual discovery`).
+
+### Phase C — Cloud Deployment (Modal Deferred; Optional Colab T4 Path)
+- **Local RTX 3060 4-bit verified** (`<= 3.9 GB` peak VRAM, `0.004 s` warm reuse).
+- **Modal T4 deferred** pending payment card/billing; **zero-card Google Colab T4 notebook (`tools/colab_t4_launcher.ipynb`)** is the optional cloud demo path.
 - [ ] C1 G9: Linux no-CUDA backend default → `local_cpu` when `SCRIPTIFY_BACKEND` unset.
 - [ ] C2 G10: Reuse `PipelineRunner` in `LocalGPUBackend` (GPU lock already added in A8).
 - [ ] C3 G11: Direct job-unique upload naming in `routes.py`.
-- [ ] C4 New `modal_deploy.py` (T4 16 GB, `scriptify-weights` Volume, data Volume, `max_containers=1`, `@modal.concurrent`, `EXECUTION_MODE=auto`) + weight upload instructions.
+- [ ] C4 Optional zero-card Colab T4 launcher (`tools/colab_t4_launcher.ipynb`) and/or deferred `modal_deploy.py` (no change to `start_server.bat`).
 
 ## 5. Next Exact Step
-Execute **A7** (`engine.py` prompt/tokens/post-processor) and **A8** (`local_gpu.py` GPU execution lock).
+Wait for user direction on Phase C (`C1`–`C3` server hardening and optional zero-card Colab T4 notebook `tools/colab_t4_launcher.ipynb`; Modal T4 deferred pending payment card).

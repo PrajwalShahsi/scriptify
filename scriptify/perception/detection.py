@@ -115,6 +115,7 @@ class ObjectDetector:
                     if d.exists() and str(d) not in sys.path:
                         sys.path.insert(0, str(d))
 
+                import torch
                 from transformers import BertModel
                 from transformers.modeling_utils import ModuleUtilsMixin
 
@@ -124,6 +125,19 @@ class ObjectDetector:
                             return head_mask
                         return [None] * num_hidden_layers
                     BertModel.get_head_mask = _get_head_mask
+
+                if not hasattr(BertModel, "invert_attention_mask"):
+                    def _invert_attention_mask(self, encoder_attention_mask):
+                        if encoder_attention_mask.dim() == 3:
+                            extended = encoder_attention_mask[:, None, :, :]
+                        elif encoder_attention_mask.dim() == 2:
+                            extended = encoder_attention_mask[:, None, None, :]
+                        else:
+                            extended = encoder_attention_mask
+                        target_dtype = getattr(self, "dtype", torch.float32)
+                        extended = extended.to(dtype=target_dtype)
+                        return (1.0 - extended) * torch.finfo(target_dtype).min
+                    BertModel.invert_attention_mask = _invert_attention_mask
 
                 orig_get_extended = getattr(ModuleUtilsMixin, "get_extended_attention_mask", None)
                 if orig_get_extended is not None:
@@ -136,8 +150,48 @@ class ObjectDetector:
                             actual_dtype = getattr(self, "dtype", torch.float32)
                         return orig_get_extended(self, attention_mask, input_shape=input_shape, dtype=actual_dtype)
                     ModuleUtilsMixin.get_extended_attention_mask = _fixed_get_extended_attention_mask
+                elif not hasattr(BertModel, "get_extended_attention_mask"):
+                    def _compat_get_extended_attention_mask(self, attention_mask, input_shape=None, device=None, dtype=None):
+                        if isinstance(device, torch.dtype):
+                            actual_dtype = device
+                        elif dtype is not None:
+                            actual_dtype = dtype
+                        else:
+                            actual_dtype = getattr(self, "dtype", torch.float32)
+                        if attention_mask.dim() == 3:
+                            extended = attention_mask[:, None, :, :]
+                        elif attention_mask.dim() == 2:
+                            extended = attention_mask[:, None, None, :]
+                        else:
+                            extended = attention_mask
+                        extended = extended.to(dtype=actual_dtype)
+                        return (1.0 - extended) * torch.finfo(actual_dtype).min
+                    BertModel.get_extended_attention_mask = _compat_get_extended_attention_mask
 
-                import torch
+                # Transformers 5.x compatibility shims for GroundingDINO's BertModelWarper
+                import inspect
+                from transformers.models.bert.modeling_bert import BertEmbeddings, BertEncoder
+
+                emb_params = inspect.signature(BertEmbeddings.forward).parameters
+                if "past_key_values_length" not in emb_params and not getattr(BertEmbeddings.forward, "_v2s_shimmed", False):
+                    _orig_emb_fwd = BertEmbeddings.forward
+                    def _compat_emb_forward(self, *args, past_key_values_length=0, **kwargs):
+                        if "cache_length" in emb_params and "cache_length" not in kwargs:
+                            kwargs["cache_length"] = past_key_values_length
+                        return _orig_emb_fwd(self, *args, **kwargs)
+                    _compat_emb_forward._v2s_shimmed = True
+                    BertEmbeddings.forward = _compat_emb_forward
+
+                enc_params = inspect.signature(BertEncoder.forward).parameters
+                if "past_key_values" not in enc_params and not getattr(BertEncoder.forward, "_v2s_shimmed", False):
+                    _orig_enc_fwd = BertEncoder.forward
+                    def _compat_enc_forward(self, *args, past_key_values=None, head_mask=None, **kwargs):
+                        if "cache" in enc_params and "cache" not in kwargs:
+                            kwargs["cache"] = past_key_values
+                        return _orig_enc_fwd(self, *args, **kwargs)
+                    _compat_enc_forward._v2s_shimmed = True
+                    BertEncoder.forward = _compat_enc_forward
+
                 from groundingdino.util.inference import load_model
 
                 config_candidates = settings.paths.grounding_dino_config_candidates()
@@ -210,15 +264,39 @@ class ObjectDetector:
                     remove_combined=True,
                 )
 
+                # Drop whole-frame low-confidence background venue overlays BEFORE Class-Agnostic NMS
+                # so a 98%-frame 'kitchen'/'church'/'mosque'/'temple' box never suppresses foreground subjects
+                pre_nms_venue_labels = {
+                    "restaurant", "building", "house", "sign", "billboard",
+                    "stadium", "café", "cafe", "store", "shop", "kitchen",
+                    "church", "mosque", "temple",
+                }
+                valid_pre_indices = []
+                for idx in range(len(boxes)):
+                    bw_i = float(boxes[idx][2].item())
+                    bh_i = float(boxes[idx][3].item())
+                    area_i = bw_i * bh_i
+                    conf_i = float(logits[idx].item())
+                    phr_i = (phrases[idx] or "").strip().lower()
+                    if area_i > 0.70 and conf_i < 0.55 and any(vl in phr_i for vl in pre_nms_venue_labels):
+                        logger.info(
+                            f"Pre-NMS filtered whole-frame background false positive: '{phr_i}' (area={area_i:.3f}, conf={conf_i:.3f})"
+                        )
+                        continue
+                    valid_pre_indices.append(idx)
+
                 # Deduplicate overlapping boxes with Class-Agnostic NMS (IoU threshold 0.50)
-                if len(boxes) > 0:
-                    cx, cy, bw, bh = boxes.unbind(-1)
+                if valid_pre_indices:
+                    sub_boxes = boxes[valid_pre_indices]
+                    sub_logits = logits[valid_pre_indices]
+                    cx, cy, bw, bh = sub_boxes.unbind(-1)
                     bx1 = (cx - bw / 2.0).clamp(0.0, 1.0)
                     by1 = (cy - bh / 2.0).clamp(0.0, 1.0)
                     bx2 = (cx + bw / 2.0).clamp(0.0, 1.0)
                     by2 = (cy + bh / 2.0).clamp(0.0, 1.0)
                     boxes_xyxy = torch.stack([bx1, by1, bx2, by2], dim=-1)
-                    keep_indices = tv_ops.nms(boxes_xyxy, logits, iou_threshold=0.50).cpu().tolist()
+                    nms_rel = tv_ops.nms(boxes_xyxy, sub_logits, iou_threshold=0.50).cpu().tolist()
+                    keep_indices = [valid_pre_indices[r] for r in nms_rel]
                 else:
                     keep_indices = []
 
@@ -492,7 +570,11 @@ class ObjectDetector:
         # Filter out whole-frame background false positives (Bug 3)
         # e.g., bounding box covering prominence > 0.70 with confidence < 0.55
         # for venue/indoor/background labels like "restaurant", "building", "house", "sign", "billboard", "stadium"
-        venue_labels = {"restaurant", "building", "house", "sign", "billboard", "stadium", "café", "cafe", "store", "shop"}
+        venue_labels = {
+            "restaurant", "building", "house", "sign", "billboard",
+            "stadium", "café", "cafe", "store", "shop", "kitchen",
+            "church", "mosque", "temple",
+        }
         filtered: List[Detection] = []
         for d in detections:
             prom = d.prominence or (d.box.area if d.box else 0.0)

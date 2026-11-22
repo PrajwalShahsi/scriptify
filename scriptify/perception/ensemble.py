@@ -126,7 +126,11 @@ class VLMGrounder:
             "car", "automobile", "sedan", "vehicle", "bus", "truck",
             "bird", "avian bird", "animal", "mammal", "wild animal", "pet animal",
             "airplane", "aircraft", "monument", "historic building",
-            "object", "salient visual object", "item", "feature", "foreground"
+            "object", "salient visual object", "item", "feature", "foreground",
+            "room", "indoor room", "living room", "bedroom", "home office", "office",
+            "workspace", "desk setup", "studio", "kitchen", "furniture", "interior",
+            "desk", "chair", "sofa", "couch", "bed", "table", "monitor", "tv", "lamp",
+            "bookshelf", "plant", "potted plant", "window", "keyboard", "speaker", "laptop"
         }
 
         # Pair boxes with detection labels if available

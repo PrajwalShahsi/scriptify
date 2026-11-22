@@ -297,6 +297,12 @@ def test_clean_vlm_output_strips_incomplete_cues_and_sentences():
     complete = '[HOOK (0-3s)] What a crisp indoor setup! Follow for more creative breakdowns!'
     assert _clean_vlm_output(complete) == complete
 
+    # Must NEVER truncate across newlines if an earlier line has an unclosed bracket typo
+    mid_typo = '[HOOK] Welcome to this workspace.\n[Visual Cue: Desk setup)\nNotice the warm lamp and wooden desk.\n\n[Visual Cue: '
+    cleaned_mid = _clean_vlm_output(mid_typo)
+    assert "Notice the warm lamp and wooden desk." in cleaned_mid
+    assert not cleaned_mid.endswith("[Visual Cue:")
+
 
 def test_qwen_prompt_forbids_nicknames_and_enforces_grounding():
     """Prompt must explicitly ban invented pet names/nicknames and unverified proper names."""
@@ -354,4 +360,80 @@ def test_local_gpu_backend_serializes_concurrent_jobs(tmp_path, monkeypatch):
     t2.join(timeout=5)
 
     assert max_concurrent == 1
+
+
+def test_indoor_terms_stay_generic_and_studio_not_honda_dio():
+    """Everyday indoor labels (including 'studio') must stay generic_category and never match 'dio' scooter."""
+    from scriptify.candidates.generator import classify_candidate_type
+    from scriptify.pipeline.runner import extract_enrichment_facts
+
+    for term in ("studio", "workspace", "desk setup", "home office", "room", "desk", "chair", "monitor", "bookshelf", "potted plant"):
+        assert classify_candidate_type(term) == "generic_category", f"Expected generic_category for {term}"
+
+    # Verify 'Honda Dio' still classifies as vehicle_or_bike and gets scooter facts
+    assert classify_candidate_type("Honda Dio scooter") == "vehicle_or_bike"
+
+    # Verify 'studio' does NOT trigger Honda / Motor Scooter substring collision
+    studio_facts = extract_enrichment_facts({}, "studio")
+    assert all(f.value_label != "Honda" and f.value_label != "Motor Scooter" for f in studio_facts)
+
+
+def test_block_non_latin_logits_processor_masks_cjk_only():
+    """_BlockNonLatinLogitsProcessor must mask CJK/fullwidth tokens to -inf and preserve English logits."""
+    import torch
+    from scriptify.generation.engine import (
+        _BlockNonLatinLogitsProcessor,
+        collect_non_latin_token_ids,
+    )
+
+    class _MockTokenizer:
+        def __init__(self):
+            self._id_to_text = {
+                0: "Hello",
+                1: " workspace",
+                2: "加班",      # U+4E00-U+9FFF CJK
+                3: "，",        # U+FF00-U+FFEF fullwidth comma
+                4: "。",        # U+3000-U+303F CJK punctuation
+                5: "!",
+            }
+
+        def get_vocab(self):
+            return {f"tok_{i}": i for i in self._id_to_text}
+
+        def batch_decode(self, sequences, skip_special_tokens=False):
+            return [self._id_to_text[seq[0]] for seq in sequences]
+
+    tok = _MockTokenizer()
+    banned = collect_non_latin_token_ids(tok)
+    assert banned == [2, 3, 4]
+
+    proc = _BlockNonLatinLogitsProcessor(banned)
+    scores = torch.tensor([[1.5, 2.0, 9.0, 8.5, 7.0, 0.5]], dtype=torch.float32)
+    input_ids = torch.tensor([[0]], dtype=torch.long)
+
+    out = proc(input_ids, scores.clone())
+    assert out[0, 0].item() == pytest.approx(1.5)
+    assert out[0, 1].item() == pytest.approx(2.0)
+    assert out[0, 5].item() == pytest.approx(0.5)
+    assert out[0, 2].item() == float("-inf")
+    assert out[0, 3].item() == float("-inf")
+    assert out[0, 4].item() == float("-inf")
+
+
+def test_candidate_generator_has_no_filename_shortcuts():
+    """CandidateGenerator must rely 100% on visual + OCR evidence, never hardcoded filename shortcuts."""
+    from scriptify.candidates.generator import CandidateGenerator
+
+    gen = CandidateGenerator()
+    groups = gen.generate_all_candidates(
+        detections=[],
+        tracks=[],
+        all_ocr=[],
+        image=None,
+        verifier=None,
+        media_name="spider-man_hulk_ferrari_ronaldo_macaw.jpg",
+    )
+    assert groups == []
+
+
 

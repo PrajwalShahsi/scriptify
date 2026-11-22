@@ -260,8 +260,11 @@ def extract_enrichment_facts(entity_dict: Dict[str, Any], label: str) -> List[En
         "scorpio": ("Mahindra & Mahindra", "Sport Utility Vehicle (SUV)", "India"),
         "xuv700": ("Mahindra & Mahindra", "Sport Utility Vehicle (SUV)", "India"),
     }
+    def _has_token(text: str, token: str) -> bool:
+        return re.search(rf"\b{re.escape(token)}\b", text) is not None
+
     for brand_key, (brand_mfg, brand_cls, brand_country) in auto_brands.items():
-        if brand_key in lbl_lower:
+        if _has_token(lbl_lower, brand_key):
             if not any(f.property_label == "Manufacturer" for f in facts):
                 facts.append(EnrichmentFact(property_id="P176", property_label="Manufacturer", value_label=brand_mfg))
             if not any(f.property_label == "Vehicle Class" for f in facts):
@@ -271,11 +274,11 @@ def extract_enrichment_facts(entity_dict: Dict[str, Any], label: str) -> List[En
             break
 
     # Vehicle Class Integrity: NEVER allow an SUV, motorcycle, or scooter to be labeled "Sports Car"
-    is_suv = any(k in lbl_lower for k in ["fortuner", "safari", "harrier", "thar", "scorpio", "xuv", "creta", "seltos", "innova", "suv"])
-    is_sportbike = any(k in lbl_lower for k in ["aprilia", "rs 457", "r15", "yzf", "ninja", "panigale", "rc 390", "sportbike", "s1000rr", "rr 310", "cbr", "apache"])
-    is_cruiser = any(k in lbl_lower for k in ["continental gt", "interceptor", "classic 350", "bullet", "himalayan", "royal enfield", "cruiser", "harley"])
-    is_scooter = any(k in lbl_lower for k in ["dio", "activa", "access", "ntorq", "scooter", "vespa", "moped"])
-    is_naked_bike = any(k in lbl_lower for k in ["pulsar", "ns200", "duke 390", "duke", "mt-15"])
+    is_suv = any(_has_token(lbl_lower, k) for k in ["fortuner", "safari", "harrier", "thar", "scorpio", "xuv700", "xuv", "creta", "seltos", "innova", "suv"])
+    is_sportbike = any(_has_token(lbl_lower, k) for k in ["aprilia", "rs 457", "r15", "yzf", "ninja", "panigale", "rc 390", "sportbike", "s1000rr", "rr 310", "cbr", "apache"])
+    is_cruiser = any(_has_token(lbl_lower, k) for k in ["continental gt", "interceptor", "classic 350", "bullet", "himalayan", "royal enfield", "cruiser", "harley"])
+    is_scooter = any(_has_token(lbl_lower, k) for k in ["dio", "activa", "access", "ntorq", "scooter", "vespa", "moped"])
+    is_naked_bike = any(_has_token(lbl_lower, k) for k in ["pulsar", "ns200", "duke 390", "duke", "mt-15"])
 
     if is_suv:
         facts = [f for f in facts if f.property_label != "Vehicle Class"]
@@ -1000,7 +1003,7 @@ class PipelineRunner:
                 def get_brand_family_idx(name: str) -> Optional[int]:
                     n = name.lower()
                     for idx, fam in enumerate(BRAND_FAMILIES):
-                        if any(token in n for token in fam):
+                        if any(re.search(rf"\b{re.escape(token)}\b", n) for token in fam):
                             return idx
                     return None
 
