@@ -1,15 +1,15 @@
 # Scriptify — HANDOFF (Write-Ahead State)
 
-> Last updated: 2026-11-22 23:37 IST · **Phase C-SEC COMPLETE & COMMITTED** (`52 passed, 0 failed`; 13-stage ML pipeline at commit `15a8606` untouched). Ready for Phase C-UI.
+> Last updated: 2026-11-23 00:33 IST · **Phase C-UI COMPLETE & COMMITTED** (`52 passed, 0 failed`; "Kiln Shelf" 4-page minimal evaluator UI in `scriptify/web/` ONLY with `?v=kiln1` cache-busting; zero backend/ML changes). Ready for optional Phase D (`experiments/`).
 > Resume rule: read `GEMINI.md` → this file → continue at the first unchecked `[ ]` item.
 
 ## 1. Verified Baseline Status
 | Item | Fact (observed on disk) |
 |---|---|
-| Full 4-suite pytest (`unit` + `negative` + `integration` + `e2e`) | **52 passed, 0 failed** (29 warnings, 160.67 s; real Grounding DINO active + 10 security hardening tests) via `.venv` Python 3.12.9 |
+| Full 4-suite pytest (`unit` + `negative` + `integration` + `e2e`) | **52 passed, 0 failed** (29 warnings, 139.55 s; real Grounding DINO active + 10 security hardening tests) via `.venv` Python 3.12.9 |
 | `.venv` CUDA & core imports | `CUDA: True 2.11.0+cu128` (`torch`, `torchvision`, `fastapi`, `transformers 5.24.0`, `accelerate`, `open_clip`, `easyocr`, `supervision`, `bitsandbytes 0.50.2`, `addict`, `yapf`, `pycocotools`, `pytest`, `modal`, `pip-audit`; RTX 3060 12 GB) |
 | Local SSD Qwen Cache | `C:\scriptify_cache\qwen_cache` (24 files, `7,522,024,452` B / `7.01 GB`, 100% match with read-only `Visual2Script`), configured in `.env` (`SCRIPTIFY_QWEN_CACHE_DIR`) |
-| Git commits | `deb2766` (baseline) → `b324037` (Phase A, 38/38) → `15a8606` (Phase B, 41/41) → `fe2bada` (Phase C, 42/42) → **Phase C-SEC** (`52/52 passed`, see `git log -n 1`) |
+| Git commits | `deb2766` (baseline) → `b324037` (Phase A, 38/38) → `15a8606` (Phase B, 41/41) → `fe2bada` (Phase C, 42/42) → `7580264` (Phase C-SEC, 52/52) → **Phase C-UI** (`52/52 passed`, see `git log -n 1`) |
 | Stage 1 file move | `PERCEPTION_AND_ENTITY_RESOLUTION_DIAGNOSTIC_AUDIT.md` → `docs/archive/` (58,281 B) |
 
 ## 2. LOCKED Modules / Invariants (do not modify without a verified bug)
@@ -154,9 +154,25 @@
   - Ran full 4-suite `pytest` (`tests/unit/ tests/negative/ tests/integration/ tests/e2e/ -v`): **52 passed, 0 failed** (29 warnings, 160.67 s).
   - Updated `docs/HANDOFF.md` & `docs/SECURITY_AUDIT.md` and committed cleanly (`phase-c-sec: web-layer security hardening, XSS/upload/path-traversal defense, rate limiting, and audit report`).
 
+### Phase C-UI — "Kiln Shelf" 4-Page Minimal Evaluator UI (`scriptify/web/` ONLY — COMPLETE)
+- **Strict Scope Lock:** Modified ONLY `scriptify/web/templates/index.html` (with `?v=kiln1` cache-busting on static CSS/JS links), `scriptify/web/static/css/style.css`, `scriptify/web/static/js/app.js`, and `docs/HANDOFF.md`. Zero Python/backend/ML edits.
+- [x] **C-UI.1 — Design System & Layout (`scriptify/web/static/css/style.css`):**
+  - Bright tactile "Kiln Shelf" stoneware rag-paper palette (`#EFEBE2` canvas with CSS SVG grain, `#F6F3EC` panels, `#E6E1D5` recessed shelf bands, `#14348F` solid ceramic cobalt ink/accents, `#1E222B`/`#555863`/`#767570` body inks, `1px solid #D4CEC0`, `2px` architectural corners, semantic VKOS stamps ONLY, zero gradients/neon/external CDNs).
+  - Persistent `224px` left Studio Rail on desktop, compact top bar on mobile; responsive 4-page single-page views.
+- [x] **C-UI.2 — 4-Page Evaluator Markup (`scriptify/web/templates/index.html`):**
+  - Inline SVG cursive solid-cobalt **Scriptify** wordmark (no tagline/marketing subtitle).
+  - 4 views: `01 STUDIO`, `02 PIPELINE`, `03 PREDICTIONS`, `04 VKOS & AUDIT`.
+  - Preserved `vkosCard`, conditional `#accessTokenInput` (`{% if access_token_required %}`), canonical style values (`youtube_creator`, `instagram_reel`, `documentary_narration`, `cinematic_overview`), zero inline event handlers, zero inline `<style>`/`<script>`/`style=` attributes.
+- [x] **C-UI.3 — XSS-Safe Interactive Controller (`scriptify/web/static/js/app.js`):**
+  - Zero `innerHTML`/`outerHTML`/`document.write(`; strict `document.createElement` + `textContent` + `.replaceChildren()`, `/^Q\d+$/i` QID validation, `rel="noopener noreferrer"`; passed `node --check`.
+  - Full client-side `URL.createObjectURL` image/video preview (verified independent of `/media/` in `SCRIPTIFY_PUBLIC_MODE=true`), beat-formatted script sheet + `Copy Script` + `Download .txt` + `Formatted / Raw` toggle, live 13-stage progress telemetry cards with vertical tick-mark gauges, `Key Subjects` / `All Boxes` / `Clean View` cobalt wireframe canvas + video keyframe specimen strip + "Hide UNKNOWN background boxes" filter, VKOS `0.00`–`1.00` ruler with `0.50` marker + 13 CORE features matrix + dot-matrix signal map + provenance & collapsible raw JSON with `Copy JSON`.
+- [x] **C-UI.4 — Verification & Clean Commit:**
+  - Confirmed `git diff --name-only` touches ONLY `scriptify/web/` (`style.css`, `app.js`, `index.html`) and `docs/HANDOFF.md`.
+  - Verified zero `innerHTML`, zero inline scripts/handlers/external URLs, CSP-compliant response headers in `SCRIPTIFY_PUBLIC_MODE=true`, full 4-suite `pytest` (**52 passed, 0 failed**, 139.55 s), and committed cleanly (`phase-c-ui: Kiln Shelf 4-page evaluator UI with CSP/XSS compliance`).
+
 ### Phase D — Isolated Research Paper Evaluation Pack in `experiments/` (NEXT / OPTIONAL)
 - [ ] Keep all production pipeline modules (`scriptify/**` at commit `15a8606`) strictly frozen.
 - [ ] Build isolated evaluation/benchmarking scripts and reproducible tables/figures under `experiments/` (preserving the 13 CORE VKOS features, `UNCALIBRATED_PILOT_ESTIMATE` status, and keeping `TEST = 1,500` sealed).
 
 ## 5. Next Exact Step
-Ready for **Phase C-UI** (or optional **Phase D (`experiments/`)**) per user direction.
+Ready for optional **Phase D (Isolated Research Paper Evaluation Pack in `experiments/`)** when requested.

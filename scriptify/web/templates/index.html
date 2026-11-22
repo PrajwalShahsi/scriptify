@@ -3,190 +3,435 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Scriptify — Multimodal Creator Assistant</title>
-  <link rel="stylesheet" href="/static/css/style.css">
+  <title>Scriptify</title>
+  <link rel="stylesheet" href="/static/css/style.css?v=kiln1">
 </head>
-<body>
+<body data-default-backend="{{ backend }}" data-backend-available="{{ 'true' if backend_available else 'false' }}">
+  <div class="app-shell">
 
-  <!-- Header -->
-  <header>
-    <div class="logo-group">
-      <div class="logo-icon">S</div>
-      <div>
-        <h1 style="font-size: 1.25rem; font-weight: 800; letter-spacing: -0.02em;">Scriptify</h1>
-        <p style="font-size: 0.75rem; color: var(--text-muted);">Learned Selective Knowledge Enrichment (VKOS)</p>
+    <!-- Persistent Left Studio Rail -->
+    <aside class="studio-rail" aria-label="Primary Studio Navigation">
+      <div class="rail-top">
+        <div class="rail-brand">
+          <svg class="wordmark-svg" viewBox="0 0 184 48" role="img" aria-label="Scriptify">
+            <title>Scriptify</title>
+            <text class="wordmark-text" x="4" y="32">Scriptify</text>
+            <path d="M 8 40 C 52 37, 118 37, 170 39" stroke="#14348F" stroke-width="1.8" stroke-linecap="round" fill="none"></path>
+          </svg>
+          <span class="sr-only">Scriptify</span>
+        </div>
+
+        <nav class="rail-nav" aria-label="Views">
+          <button type="button" class="rail-nav-btn is-active" data-view="studio" aria-current="page">
+            <span class="rail-nav-left">
+              <span class="rail-nav-num">01</span>
+              <span class="rail-nav-label">Studio</span>
+            </span>
+          </button>
+
+          <button type="button" class="rail-nav-btn" data-view="pipeline">
+            <span class="rail-nav-left">
+              <span class="rail-nav-num">02</span>
+              <span class="rail-nav-label">Pipeline</span>
+            </span>
+            <span class="rail-nav-meta" id="navPipelineMeta">13</span>
+          </button>
+
+          <button type="button" class="rail-nav-btn" data-view="predictions">
+            <span class="rail-nav-left">
+              <span class="rail-nav-num">03</span>
+              <span class="rail-nav-label">Predictions</span>
+            </span>
+            <span class="rail-nav-meta" id="navPredMeta">--</span>
+          </button>
+
+          <button type="button" class="rail-nav-btn" data-view="vkos">
+            <span class="rail-nav-left">
+              <span class="rail-nav-num">04</span>
+              <span class="rail-nav-label">VKOS &amp; Audit</span>
+            </span>
+            <span class="rail-nav-meta" id="navVkosMeta">--</span>
+          </button>
+        </nav>
       </div>
-    </div>
 
-    <div class="header-status">
-      <span class="badge badge-kaggle">Backend: {{ backend }}</span>
-      {% if backend_available %}
-        <span class="badge badge-available">● Operational</span>
-      {% else %}
-        <span class="badge badge-unavailable">● Offline / Unavailable</span>
-      {% endif %}
-    </div>
-  </header>
-
-  <!-- Main Grid -->
-  <main>
-    <!-- Left Column: Controls & Configuration -->
-    <section>
-      <div class="card">
-        <h2 class="card-title">Media Input & Controls</h2>
-        
-        <div class="dropzone" id="dropzone">
-          <input type="file" id="fileInput" accept="image/*,video/*" style="display: none;">
-          <p id="dropzoneText">Click or Drag & Drop Video or Image</p>
-          <span style="font-size: 0.75rem; color: var(--text-muted); display: block; margin-top: 0.5rem;">
-            Supports MP4, JPG, PNG, WEBP
+      <!-- Compact Bottom Ledger -->
+      <div class="rail-ledger">
+        <div class="rail-ledger-row">
+          <span class="rail-ledger-key">Status</span>
+          <span class="rail-ledger-val">
+            <span class="status-dot{% if not backend_available %} is-offline{% endif %}" id="railStatusDot"></span>
+            <span id="railStatusText">{% if backend_available %}READY{% else %}OFFLINE{% endif %}</span>
+          </span>
+        </div>
+        <div class="rail-ledger-row">
+          <span class="rail-ledger-key">Engine</span>
+          <span class="rail-ledger-val" id="railEngineText">
+            {% if backend == 'local_gpu' %}LOCAL RTX{% elif backend == 'local_cpu' %}LOCAL CPU{% else %}KAGGLE{% endif %}
           </span>
         </div>
 
-        <div class="form-group">
-          <label for="styleSelect">Narration Style</label>
-          <select id="styleSelect">
-            <option value="youtube_creator">YouTube Creator (Hook-Driven & Engaging)</option>
-            <option value="instagram_reel">Instagram Reel / TikTok (Viral & Snappy)</option>
-            <option value="documentary_narration" selected>Documentary Narration (Cinematic & Grounded)</option>
-            <option value="cinematic_overview">Cinematic Overview</option>
-          </select>
-        </div>
-
-        <div class="form-group">
-          <label for="backendSelect">Execution Backend</label>
-          <select id="backendSelect">
-            <option value="local_gpu" selected>Local GPU Engine (NVIDIA RTX 3060 12GB)</option>
-            <option value="local_cpu">Local CPU Engine (Fast & Autonomous)</option>
-            <option value="kaggle">Kaggle GPU Cluster (Remote Cloud)</option>
-          </select>
-        </div>
-
-        <div class="checkbox-group">
-          <input type="checkbox" id="forceFallbackCheck">
-          <label for="forceFallbackCheck" style="margin-bottom: 0; cursor: pointer;">
-            Force Deterministic Grounded Fallback
-          </label>
-        </div>
-
         {% if access_token_required %}
-        <div class="form-group">
+        <div class="rail-token-box">
           <label for="accessTokenInput">Access Token</label>
-          <input type="password" id="accessTokenInput" placeholder="Enter shared access token" autocomplete="off">
+          <input type="password" id="accessTokenInput" placeholder="X-Access-Token" autocomplete="off">
         </div>
         {% endif %}
-
-        <button id="submitBtn" class="btn" disabled>
-          Execute Scriptify Pipeline
-        </button>
       </div>
+    </aside>
 
-      <!-- Execution Stepper -->
-      <div class="card" id="progressContainer" style="display: none;">
-        <h2 class="card-title">Pipeline Progress</h2>
-        <div class="stepper-label">
-          <span id="progressStage">Initializing...</span>
-          <span id="progressPct">0%</span>
-        </div>
-        <div class="progress-bar-bg">
-          <div class="progress-bar-fill" id="progressFill"></div>
-        </div>
-      </div>
-    </section>
+    <!-- Main 4-Page Stage -->
+    <main class="main-stage">
 
-    <!-- Right Column: Media Preview, VKOS Decision, & Narration Script -->
-    <section id="resultsSection" style="display: none;">
-      
-      <!-- Visual Media & Bounding Box Overlay -->
-      <div class="card" style="padding: 1rem;">
-        <div class="preview-container">
-          <div id="previewMediaContainer"></div>
-          <canvas id="canvasOverlay" class="canvas-overlay"></canvas>
-        </div>
-      </div>
-
-      <!-- Verified Knowledge Enrichment Card (when ENRICH) -->
-      <div id="enrichmentCard" class="card enrichment-card" style="display: none;">
-        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem;">
-          <div style="display: flex; align-items: center; gap: 0.5rem;">
-            <span class="badge badge-available">● Verified Knowledge Enrichment</span>
-            <span id="enrichmentQidBadge" class="badge" style="background: rgba(16, 185, 129, 0.2); color: #10b981; border: 1px solid #10b981;">QID: --</span>
+      <!-- =================================================================
+           PAGE 01: STUDIO (Minimal Black-Box Default View)
+           ================================================================= -->
+      <section class="view-panel is-active" id="view-studio" data-panel="studio" aria-label="Studio">
+        <header class="studio-topbar">
+          <div class="studio-brand">
+            <svg class="wordmark-svg wordmark-svg--header" viewBox="0 0 184 48" role="img" aria-label="Scriptify">
+              <title>Scriptify</title>
+              <text class="wordmark-text" x="2" y="32">Scriptify</text>
+              <path d="M 6 40 C 52 37, 118 37, 172 39" stroke="#14348F" stroke-width="1.9" stroke-linecap="round" fill="none"></path>
+            </svg>
           </div>
-          <span style="font-size: 0.75rem; color: var(--text-muted);">Source: Wikidata Verified Archives</span>
-        </div>
-        <h3 id="enrichmentEntityLabel" style="font-size: 1.4rem; font-weight: 800; color: #fff; margin-bottom: 0.25rem;">Entity Name</h3>
-        <p id="enrichmentSummary" style="font-size: 0.95rem; color: #94a3b8; margin-bottom: 1rem; line-height: 1.5;"></p>
-        <div id="enrichmentFactsGrid" class="facts-grid"></div>
-      </div>
 
-      <!-- Scanned & Resolved Entities Table Card -->
-      <div id="entitiesCard" class="card" style="display: none;">
-        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem;">
-          <h2 class="card-title" style="margin-bottom: 0;">Scanned Scene Entities & Candidates</h2>
-          <span id="entitiesCountBadge" class="badge" style="background: rgba(59, 130, 246, 0.2); color: #3b82f6;">0 Detected</span>
-        </div>
-        <div class="table-container">
-          <table class="entities-table">
-            <thead>
-              <tr>
-                <th>Entity / Detection</th>
-                <th>Candidate Type</th>
-                <th>Resolution Status</th>
-                <th>Wikidata Match</th>
-                <th>Score</th>
-                <th>Action</th>
-              </tr>
-            </thead>
-            <tbody id="entitiesTableBody"></tbody>
-          </table>
-        </div>
-      </div>
+          <div class="kiln-ledger" aria-label="System Ledger">
+            <div class="kiln-compartment">
+              <span class="kiln-comp-label">System</span>
+              <span class="kiln-comp-value">
+                <span>13 STAGES</span>
+                <span class="kiln-sep">|</span>
+                <span id="topbarBackendText">{% if backend == 'local_gpu' %}GPU{% elif backend == 'local_cpu' %}CPU{% else %}KAGGLE{% endif %}</span>
+              </span>
+            </div>
+            <div class="kiln-compartment">
+              <span class="kiln-comp-label">VKOS Gate</span>
+              <span class="kiln-comp-value">
+                <span class="stamp" id="topbarVkosStamp">READY</span>
+              </span>
+            </div>
+          </div>
+        </header>
 
-      <!-- VKOS Tripartite Decision Card -->
-      <div id="vkosCard" class="decision-card">
-        <div class="decision-header">
-          <div class="decision-title" id="vkosDecisionText">VKOS: --</div>
-          <span class="badge" id="vkosProbText" style="background: rgba(0,0,0,0.3); color: #fff;">--</span>
+        <!-- Compact Upload Strip -->
+        <div class="upload-strip" id="dropzone" role="button" tabindex="0" aria-label="Upload image or video file">
+          <input
+            type="file"
+            id="fileInput"
+            class="is-hidden"
+            accept=".jpg,.jpeg,.png,.webp,.mp4,.mov,.avi,.mkv,.webm,image/*,video/*"
+          >
+
+          <div class="upload-empty" id="uploadEmptyState">
+            <div class="upload-empty-left">
+              <div class="upload-icon-box" aria-hidden="true">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square">
+                  <path d="M12 16V4"></path>
+                  <path d="M7 9l5-5 5 5"></path>
+                  <path d="M4 20h16"></path>
+                </svg>
+              </div>
+              <div>
+                <div class="upload-prompt" id="dropzoneText">Drop image or video, click to browse, or paste</div>
+                <div class="upload-hint">JPG · PNG · WEBP · MP4 · MOV · AVI · MKV · WEBM — MAX 100 MB</div>
+              </div>
+            </div>
+            <span class="stamp stamp--cobalt">SELECT FILE</span>
+          </div>
+
+          <div class="upload-selected is-hidden" id="uploadSelectedState">
+            <div class="upload-preview-group">
+              <div class="upload-thumb-frame" id="uploadThumbFrame"></div>
+              <div class="upload-meta">
+                <div class="upload-filename" id="uploadFileName">--</div>
+                <div class="upload-specs">
+                  <span id="uploadFileType">MEDIA</span>
+                  <span>·</span>
+                  <span id="uploadFileSize">0.00 MB</span>
+                </div>
+              </div>
+            </div>
+            <button type="button" class="btn btn-ghost" id="clearFileBtn">Clear</button>
+          </div>
         </div>
-        <p id="vkosReasonText" style="font-size: 0.95rem; line-height: 1.5; color: #fff;"></p>
-        
-        <!-- 13 CORE Features Grid -->
-        <h3 style="font-size: 0.8rem; text-transform: uppercase; color: var(--text-muted); margin-top: 0.75rem;">
-          Extracted 13 CORE Features
-        </h3>
-        <div class="features-grid" id="vkosFeaturesGrid"></div>
-      </div>
 
-      <!-- Narration Script Viewer -->
-      <div class="card">
-        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
-          <h2 class="card-title" style="margin-bottom: 0;">Generated Narration Script</h2>
-          <span id="scriptMeta" style="font-size: 0.75rem; color: var(--text-muted);"></span>
+        <!-- 4 Narrative Style Cards -->
+        <div>
+          <div class="section-label"><span>Narration Style</span></div>
+          <div class="style-grid" id="styleCardGrid" role="group" aria-label="Narration Style">
+            <button type="button" class="style-card" data-style="youtube_creator" aria-pressed="false">
+              <span class="style-card-title">YouTube Creator</span>
+              <span class="style-card-pace">Hook-driven pacing</span>
+            </button>
+            <button type="button" class="style-card" data-style="instagram_reel" aria-pressed="false">
+              <span class="style-card-title">Instagram Reel</span>
+              <span class="style-card-pace">Snappy punch</span>
+            </button>
+            <button type="button" class="style-card is-selected" data-style="documentary_narration" aria-pressed="true">
+              <span class="style-card-title">Documentary</span>
+              <span class="style-card-pace">Measured narration</span>
+            </button>
+            <button type="button" class="style-card" data-style="cinematic_overview" aria-pressed="false">
+              <span class="style-card-title">Cinematic Overview</span>
+              <span class="style-card-pace">Visual cadence</span>
+            </button>
+          </div>
         </div>
 
-        <div class="script-box" id="scriptOutput"></div>
+        <!-- Action Row + Subtle Engine Disclosure -->
+        <div class="action-row">
+          <div class="action-main">
+            <button type="button" id="submitBtn" class="btn btn-primary" disabled>Generate Script</button>
+          </div>
 
-        <div class="script-actions">
-          <button id="copyScriptBtn" class="btn-secondary">Copy Script</button>
+          <details class="engine-disclosure" id="engineDisclosure">
+            <summary>Engine</summary>
+            <div class="engine-disclosure-body">
+              <div>
+                <label class="field-label" for="backendSelect">Execution Backend</label>
+                <select id="backendSelect">
+                  <option value="local_gpu"{% if backend == 'local_gpu' %} selected{% endif %}>Local GPU (RTX 3060 12GB)</option>
+                  <option value="local_cpu"{% if backend == 'local_cpu' %} selected{% endif %}>Local CPU (Autonomous)</option>
+                  <option value="kaggle"{% if backend == 'kaggle' %} selected{% endif %}>Kaggle GPU Cluster</option>
+                </select>
+              </div>
+              <label class="check-row" for="forceFallbackCheck">
+                <input type="checkbox" id="forceFallbackCheck">
+                <span>Deterministic fallback only</span>
+              </label>
+            </div>
+          </details>
         </div>
-      </div>
 
-      <!-- Provenance Drawer -->
-      <div class="provenance-drawer">
-        <div class="provenance-header" id="provToggle">
-          <span>Verifiable Provenance Record</span>
-          <span>▼</span>
+        <!-- Inline Notice Banner (Errors / Limits) -->
+        <div class="notice-banner is-hidden" id="studioErrorBanner" role="alert">
+          <span id="studioErrorText"></span>
+          <button type="button" class="btn btn-ghost" id="dismissErrorBtn">Dismiss</button>
         </div>
-        <div class="provenance-body" id="provBody">
-          <div class="prov-grid" id="provDetails"></div>
-          <h4 style="margin-bottom: 0.5rem; color: var(--text-muted);">Complete Pipeline Artifact (JSON)</h4>
-          <pre class="json-view" id="rawJsonPre"></pre>
+
+        <!-- Inline Live Execution Bar -->
+        <div class="exec-bar is-hidden" id="progressContainer">
+          <div class="exec-bar-top">
+            <div class="exec-bar-status">
+              <span class="exec-bar-pct" id="progressPct">0%</span>
+              <span class="exec-bar-stage" id="progressStage">Initializing...</span>
+            </div>
+            <button type="button" class="btn btn-link-cobalt" id="watchStagesBtn">Watch 13 Stages →</button>
+          </div>
+          <div class="exec-track">
+            <div class="exec-fill" id="progressFill"></div>
+          </div>
         </div>
-      </div>
 
-    </section>
-  </main>
+        <!-- Hero Output: Generated Script Paper Sheet -->
+        <article class="script-sheet" id="scriptSheetCard" aria-label="Generated Script">
+          <div class="script-sheet-header">
+            <div class="script-meta-group">
+              <span class="stamp stamp--cobalt" id="scriptStyleBadge">DOCUMENTARY</span>
+              <span class="stamp" id="scriptWordBadge">0 WORDS</span>
+              <span class="stamp" id="scriptDurationBadge">~0s</span>
+              <span class="stamp" id="scriptModelBadge">AWAITING RUN</span>
+            </div>
+            <div class="script-toolbar">
+              <div class="seg-control" role="group" aria-label="Script View Format">
+                <button type="button" class="seg-btn is-active" id="formatFormattedBtn" data-script-mode="formatted">Formatted</button>
+                <button type="button" class="seg-btn" id="formatRawBtn" data-script-mode="raw">Raw</button>
+              </div>
+              <button type="button" class="btn btn-ghost" id="copyScriptBtn" disabled>Copy Script</button>
+              <button type="button" class="btn btn-ghost" id="downloadScriptBtn" disabled>Download .txt</button>
+            </div>
+          </div>
+          <div class="script-sheet-body" id="scriptOutput">
+            <div class="script-placeholder">Select an image or video and press GENERATE SCRIPT.</div>
+          </div>
+        </article>
+      </section>
 
-  <script src="/static/js/app.js"></script>
+      <!-- =================================================================
+           PAGE 02: PIPELINE (Live 13-Stage Execution Telemetry)
+           ================================================================= -->
+      <section class="view-panel" id="view-pipeline" data-panel="pipeline" aria-label="Pipeline Execution">
+        <header class="page-header">
+          <div class="page-title-block">
+            <span class="page-index">02</span>
+            <h1 class="page-title">13-Stage Pipeline Telemetry</h1>
+          </div>
+          <span class="stamp" id="pipelineStatusStamp">IDLE</span>
+        </header>
+
+        <div class="pipeline-summary-bar">
+          <div class="pipeline-summary-row">
+            <div class="pipeline-metrics">
+              <span>PROGRESS: <strong id="pipelinePctText">0%</strong></span>
+              <span>ELAPSED: <strong id="pipelineElapsedText">0.0s</strong></span>
+              <span>ACTIVE STAGE: <strong id="pipelineActiveStageText">Idle</strong></span>
+              <span>JOB: <strong id="pipelineJobIdText">--</strong></span>
+            </div>
+          </div>
+          <div class="exec-track">
+            <div class="exec-fill" id="pipelineProgressFill"></div>
+          </div>
+        </div>
+
+        <div class="pipeline-bands" id="pipelineBandsContainer"></div>
+      </section>
+
+      <!-- =================================================================
+           PAGE 03: PREDICTIONS (Visual Grounding, Boxes & Score Ledger)
+           ================================================================= -->
+      <section class="view-panel" id="view-predictions" data-panel="predictions" aria-label="Predictions and Grounding">
+        <header class="page-header">
+          <div class="page-title-block">
+            <span class="page-index">03</span>
+            <h1 class="page-title">Predictions &amp; Visual Grounding</h1>
+          </div>
+          <span class="stamp" id="predSummaryStamp">NO RUN</span>
+        </header>
+
+        <!-- Media Stage + Cobalt Wireframe Overlay -->
+        <div class="media-stage-panel">
+          <div class="media-stage-bar">
+            <span class="section-label" id="mediaStageTitle">Media Canvas</span>
+            <div class="seg-control" id="overlayModeControl" role="group" aria-label="Overlay Mode">
+              <button type="button" class="seg-btn is-active" data-overlay="key">Key Subjects</button>
+              <button type="button" class="seg-btn" data-overlay="all">All Boxes</button>
+              <button type="button" class="seg-btn" data-overlay="clean">Clean View</button>
+            </div>
+          </div>
+
+          <div class="media-viewport" id="mediaViewport">
+            <div class="media-holder" id="previewMediaContainer">
+              <div class="media-empty-note">Upload media in 01 STUDIO to inspect wireframe predictions.</div>
+            </div>
+          </div>
+
+          <div class="keyframe-strip is-hidden" id="keyframeStrip" aria-label="Video Keyframe Specimens"></div>
+        </div>
+
+        <!-- Verified Knowledge Shelf -->
+        <div id="enrichmentCard">
+          <div class="section-label">
+            <span>Verified Knowledge Shelf</span>
+            <span class="mono" id="knowledgeCountNote">--</span>
+          </div>
+          <div id="knowledgeShelfContent">
+            <div class="panel">
+              <div class="script-placeholder">Run a job to inspect Wikidata enrichment or VKOS abstention.</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Evaluated Predictions & Candidates Ledger -->
+        <div id="entitiesCard">
+          <div class="section-label">
+            <span>Evaluated Predictions &amp; Candidates Ledger</span>
+            <label class="check-row" for="hideUnknownToggle">
+              <input type="checkbox" id="hideUnknownToggle" checked>
+              <span>Hide UNKNOWN background boxes</span>
+            </label>
+          </div>
+          <div class="table-wrap">
+            <table class="ledger-table">
+              <thead>
+                <tr>
+                  <th>Entity / Detection</th>
+                  <th>Type</th>
+                  <th>Status</th>
+                  <th>Wikidata</th>
+                  <th>Score</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody id="entitiesTableBody">
+                <tr>
+                  <td colspan="6" class="script-placeholder">No evaluated candidates yet.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- =================================================================
+           PAGE 04: VKOS & AUDIT (Decision Ruler, 13 Features & Provenance)
+           ================================================================= -->
+      <section class="view-panel" id="view-vkos" data-panel="vkos" aria-label="VKOS and Audit">
+        <header class="page-header">
+          <div class="page-title-block">
+            <span class="page-index">04</span>
+            <h1 class="page-title">VKOS Gate &amp; Provenance Audit</h1>
+          </div>
+          <span class="stamp" id="vkosCalibrationBadge">UNCALIBRATED_PILOT_ESTIMATE</span>
+        </header>
+
+        <!-- VKOS Tripartite Decision Ruler Card (preserves id="vkosCard") -->
+        <div id="vkosCard" class="vkos-card">
+          <div class="vkos-head">
+            <div class="vkos-head-left">
+              <div class="vkos-decision-title" id="vkosDecisionText">VKOS: READY</div>
+              <span class="stamp" id="vkosDecisionStamp">IDLE</span>
+            </div>
+            <span class="vkos-score-readout" id="vkosProbText">Score: -- | Threshold: 0.50</span>
+          </div>
+
+          <div class="vkos-ruler" aria-label="VKOS Score Ruler">
+            <div class="vkos-ruler-track">
+              <div class="vkos-ruler-fill" id="vkosRulerFill"></div>
+              <div class="vkos-ruler-threshold" title="Decision Threshold 0.50"></div>
+            </div>
+            <div class="vkos-ruler-ticks">
+              <span>0.00</span>
+              <span>0.25</span>
+              <span class="is-threshold-label">0.50 THRESHOLD</span>
+              <span>0.75</span>
+              <span>1.00</span>
+            </div>
+          </div>
+
+          <p class="vkos-reason" id="vkosReasonText">Awaiting pipeline evaluation through the selective knowledge enrichment gate.</p>
+        </div>
+
+        <!-- 13 CORE VKOS Features Grid + Geometric Signal Map -->
+        <div class="panel">
+          <div class="section-label">
+            <span>13 CORE VKOS Features &amp; Signal Map</span>
+            <span class="mono" id="vkosFeatureCountNote">0 / 13</span>
+          </div>
+          <div class="features-matrix" id="vkosFeaturesGrid">
+            <div class="script-placeholder">13 CORE VKOS feature values will populate after execution.</div>
+          </div>
+        </div>
+
+        <!-- Verifiable Provenance Ledger -->
+        <div class="panel">
+          <div class="section-label">
+            <span>Verifiable Provenance Record</span>
+            <span class="mono" id="provVersionNote">v0.1.0</span>
+          </div>
+          <div class="prov-grid" id="provDetails">
+            <div class="script-placeholder">Provenance telemetry pending.</div>
+          </div>
+        </div>
+
+        <!-- Collapsible Raw JSON Drawer -->
+        <div class="json-drawer">
+          <div class="json-drawer-head">
+            <button type="button" class="json-drawer-toggle" id="provToggle" aria-expanded="false">
+              <span id="provToggleArrow">▸</span>
+              <span>Raw Pipeline Artifact (JSON)</span>
+            </button>
+            <button type="button" class="btn btn-ghost" id="copyJsonBtn" disabled>Copy JSON</button>
+          </div>
+          <div class="json-drawer-body is-hidden" id="provBody">
+            <pre class="json-pre" id="rawJsonPre">{}</pre>
+          </div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <script src="/static/js/app.js?v=kiln1"></script>
 </body>
 </html>
