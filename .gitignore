@@ -79,3 +79,6 @@ logs/*.log
 # Kaggle temporary submission bundles
 tools/kaggle/bundle/
 tools/kaggle/*.zip
+
+# Isolated Phase D experiment result dumps (keep experiments/*.py and curated labels separate)
+experiments/results/

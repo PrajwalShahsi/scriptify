@@ -1,6 +1,6 @@
 # Scriptify — HANDOFF (Write-Ahead State)
 
-> Last updated: 2026-11-23 00:33 IST · **Phase C-UI COMPLETE & COMMITTED** (`52 passed, 0 failed`; "Kiln Shelf" 4-page minimal evaluator UI in `scriptify/web/` ONLY with `?v=kiln1` cache-busting; zero backend/ML changes). Ready for optional Phase D (`experiments/`).
+> Last updated: 2026-11-27 21:50 IST · **Phase D1 / D1-UI / D2 COMPLETE & LOCKED** (`170` stratified human DEV annotations saved in `experiments/data/vkos_human_labels_v2.jsonl`, `N = 195` clean DEV VKOS evaluation verified with `0` sealed `TEST` overlap and archived in `docs/PHASE_D_AUDIT.md`; production app `scriptify/**` and `data/models/vkos_baseline_pipeline.joblib` 100% untouched, `D:\My Drive\Visual2Script` strictly READ-ONLY). Ready for **Phase D3** (`experiments/run_ablation_benchmark.py`).
 > Resume rule: read `GEMINI.md` → this file → continue at the first unchecked `[ ]` item.
 
 ## 1. Verified Baseline Status
@@ -170,9 +170,44 @@
   - Confirmed `git diff --name-only` touches ONLY `scriptify/web/` (`style.css`, `app.js`, `index.html`) and `docs/HANDOFF.md`.
   - Verified zero `innerHTML`, zero inline scripts/handlers/external URLs, CSP-compliant response headers in `SCRIPTIFY_PUBLIC_MODE=true`, full 4-suite `pytest` (**52 passed, 0 failed**, 139.55 s), and committed cleanly (`phase-c-ui: Kiln Shelf 4-page evaluator UI with CSP/XSS compliance`).
 
-### Phase D — Isolated Research Paper Evaluation Pack in `experiments/` (NEXT / OPTIONAL)
-- [ ] Keep all production pipeline modules (`scriptify/**` at commit `15a8606`) strictly frozen.
-- [ ] Build isolated evaluation/benchmarking scripts and reproducible tables/figures under `experiments/` (preserving the 13 CORE VKOS features, `UNCALIBRATED_PILOT_ESTIMATE` status, and keeping `TEST = 1,500` sealed).
+### Phase D-0 — Isolated Research Audit & `experiments/` Evaluation Scaffold (COMPLETE)
+- **Strict Lock & Scientific Integrity Rules (ZERO VIOLATIONS):**
+  - **Production App 100% LOCKED:** Do NOT modify ANY file inside `scriptify/**`, `tests/**`, `start_server.bat`, `start_public.bat`, or `data/models/vkos_baseline_pipeline.joblib`.
+  - **Read-Only Archive:** Do NOT modify, move, or delete anything inside `D:\My Drive\Visual2Script\**`.
+  - **Sealed `TEST` Split (`1,500` records):** NEVER inspect, sample, train on, or leak sealed `TEST` records; enforce programmatic ID-overlap assertions against `master_manifest.json` in every script.
+  - **No Fake/Synthetic Labels & No Paper Writing:** Real human-in-the-loop labels only; factual Markdown audit only.
+- [x] **D0.1 — Read-Only Research Data & Artifact Audit (`docs/PHASE_D_AUDIT.md`):**
+  - Audited `master_manifest.json` (`10,000` total; `7,000 TRAIN`, `1,500 VALIDATION`, `1,500` sealed `TEST`; UTF-8 BOM), `checkpoint_5254/full_scale_core_features.csv` (`5,254` rows: `4,887` images + `367` videos; `5,253 SUCCESS`, `1 FAILED`; `4,392 TRAIN` + `862 VAL`; `0` sealed `TEST` overlap), `N = 30` human pilot (`21 ENRICH`, `9 SKIP`; `19 TRAIN / 6 VAL / 5 TEST` provenance flagged), and `vkos_baseline_pipeline.joblib` (`5,754 B`, identical SHA-256 `7424eaf2...`, 13 CORE features, `UNCALIBRATED_PILOT_ESTIMATE`).
+  - Documented exact factual inventory and numbered `D1`/`D2`/`D3` execution sequence in `docs/PHASE_D_AUDIT.md` (zero paper prose).
+- [x] **D0.2 — `.gitignore` Update:** Added `experiments/results/` to `.gitignore`.
+- [x] **D0.3 — Build `experiments/label_vkos_cli.py`:** Built interactive human labeling CLI with BOM-safe manifest loading, programmatic `sealed_test_overlap == 0` and `pilot_overlap == 0` assertions, deterministic stratified DEV sampler across modality/dataset/OCR/resolution/visual-verification/description/entity-type, companion `evidence_fusion` + `entity_resolution` + `visual_verification` + `object_track_alignment` read-only display, single-key Windows input (`e`/`s`/`u`/`q`), incremental fsynced JSONL save (`experiments/data/vkos_human_labels_v2.jsonl`), and `--dry-run` mode.
+- [x] **D0.4 — Build `experiments/train_eval_vkos.py`:** Built isolated training & evaluation runner (`--pilot-only` + merged mode), programmatic anti-leakage checks (`0` sealed `TEST` overlap on clean DEV cohort, exact 13 CORE feature audit, zero duplicate IDs, production joblib SHA-256 unchanged assertion), in-fold scikit-learn `Pipeline` preprocessing, 5-fold Stratified CV + 80/20 held-out test split across `LogisticRegression`, `RandomForest`, `HistGradientBoosting`, `RuleBaseline_AlwaysEnrich`, and `RuleBaseline_ConfidenceThreshold`, exporting JSON/CSV/Markdown + candidate joblib strictly to `experiments/results/`.
+- [x] **D0.5 — Build `experiments/run_ablation_benchmark.py`:** Built read-only live 3-arm ablation harness importing frozen `scriptify` modules (zero edits to `scriptify/`), enforcing sealed `TEST` split ID checks (`0` overlap), comparing Arm A (`always_enrich`), Arm B (`confidence_threshold`), and Arm C (`scriptify_vkos_gate`), logging Wikidata calls saved, abstention rate, latency, peak CUDA VRAM, and exporting JSON/Markdown + blind randomized human-review CSV + decode key strictly to `experiments/results/`.
+- [x] **D0.6 — Verification Gate (STOPPED BEFORE COMMITTING):**
+  - Ran `experiments/train_eval_vkos.py --pilot-only`: reproduced Step 13C `N = 30` `LogisticRegression` 5-fold CV (`Acc=0.4667, BalAcc=0.4286, F1=0.5789, ROC-AUC=0.5503, Brier=0.2693, CM 3/6/10/11`, 30/30 exact class match) + clean DEV-only `N = 25` (`0` sealed `TEST` overlap: LR `Acc=0.5200, BalAcc=0.4048, F1=0.6667, ROC-AUC=0.4246, Brier=0.2779`; HistGB `ROC-AUC=0.5833, Brier=0.2382`), appended results to `docs/PHASE_D_AUDIT.md`, and confirmed production `data/models/vkos_baseline_pipeline.joblib` SHA-256 unchanged.
+  - Ran `experiments/label_vkos_cli.py --dry-run`: verified `170` stratified DEV records across `30` strata (`145` images, `25` videos; `0` sealed `TEST` overlap; `0` pilot ID overlap).
+  - Ran `experiments/run_ablation_benchmark.py --media-dir data/uploads --max-samples 5 --dry-run`: verified read-only frozen imports & `0` sealed `TEST` overlap.
+  - Verified `git status --short -uall`: ONLY `.gitignore`, `docs/HANDOFF.md`, `docs/PHASE_D_AUDIT.md`, `experiments/label_vkos_cli.py`, `experiments/train_eval_vkos.py`, `experiments/run_ablation_benchmark.py` (`experiments/results/` cleanly gitignored; **ZERO** touches in `scriptify/`, `tests/`, `start_server.bat`, `start_public.bat`, or `D:\My Drive\Visual2Script`).
+  - Full 4-suite `pytest` (`unit` + `negative` + `integration` + `e2e`): **52 passed, 0 failed** (29 warnings, 132.15 s).
+
+### Phase D1-UI, Phase D1 & Phase D2 — Visual Labeling UI, `170` DEV Labels & `N = 195` Evaluation (COMPLETE & LOCKED)
+- **Strict Safety & Isolation Rules (Verified Zero Violations):**
+  - **ZERO Production Changes:** `scriptify/**`, `tests/**`, `start_server.bat`, `start_public.bat`, `.env`, and `data/models/vkos_baseline_pipeline.joblib` (SHA-256 `7424eaf21c6fc866628f11565c950d588a1f969d6e68a790c664abceb9ea9226`) remain 100% untouched.
+  - **Read-Only `Visual2Script`:** Never written or modified.
+  - **Sealed `TEST` Split (`1,500` records):** `0` overlap verified programmatically across all `170` new human labels and all `N = 195` merged DEV records.
+  - **Raw Results Gitignored:** `experiments/results/` remains gitignored (`candidate_vkos_pipeline.joblib` strictly isolated); `experiments/data/vkos_human_labels_v2.jsonl` is tracked in Git.
+- [x] **D1-UI — Build & Verify `experiments/label_vkos_ui.py`:**
+  - Verified all `170 / 170` stratified DEV samples on disk (`48` iNaturalist, `49` LVIS, `48` Open Images, `24` MSR-VTT, `1` UCF101), local-only `127.0.0.1:8001` FastAPI + vanilla JS split-screen UI (zero `innerHTML`, atomic Undo, pool-restricted media serving, `--self-check` passed).
+- [x] **D1 — Human Annotation Complete (`experiments/data/vkos_human_labels_v2.jsonl`):**
+  - Verified **`170` unique valid JSONL records** (`147 ENRICH`, `23 SKIP`, `0` ambiguous; `145` images + `25` videos; `49` LVIS, `48` Open Images, `48` iNaturalist, `24` MSR-VTT, `1` UCF101; **`0 / 1,500` sealed `TEST` overlap**).
+- [x] **D2 — Verified `N = 195` Clean DEV Evaluation (`docs/PHASE_D_AUDIT.md` §4):**
+  - Merged `25` clean DEV pilot + `170` new DEV human labels (`165 ENRICH` / `30 SKIP`, `161 TRAIN` / `34 VALIDATION`, `162` images / `33` videos, `0` sealed `TEST` overlap).
+  - 5-fold Stratified CV: `LogisticRegression` & `RandomForest` tied top (`Acc 0.8872`, `BalAcc 0.8515`, `Prec 0.9613`, `Rec 0.9030`, `F1 0.9313 ± 0.016`, `ROC-AUC 0.8480 / 0.8395`, `Brier 0.1117 / 0.1045`, `CM 24/6/16/149`), `HistGradientBoosting` (`ROC-AUC 0.8587`, `PR-AUC 0.9651`, `Brier 0.1046`), outperforming `RuleBaseline_AlwaysEnrich` (`BalAcc 0.5000`, `ROC-AUC 0.5000`) and `RuleBaseline_ConfidenceThreshold` (`BalAcc 0.6515`, `F1 0.5351`).
+  - 80/20 Held-Out (`156/39`): `LogisticRegression` & `RandomForest` (`Acc 0.8718`, `BalAcc 0.8561`, `F1 0.9206`, `ROC-AUC 0.8460 / 0.8207`), `HistGradientBoosting` (`ROC-AUC 0.8813`, `PR-AUC 0.9696`, `Brier 0.1009`).
+  - Subgroups (`LogisticRegression` OOF): `image_only` (`N=162`, `Acc 0.9506`, `BalAcc 0.7207`, `F1 0.9739`, `TN=5/11 SKIP`), `video_only` (`N=33`, conservative `SKIP` abstention `TN=19, FP=0, ROC-AUC=0.7350` under withheld Step 13B features).
+  - Probabilities remain uncalibrated (`RAW_UNSPECIFIED_POSTHOC_CALIBRATION_REQUIRED`); `candidate_vkos_pipeline.joblib` stays strictly isolated inside `experiments/results/`.
+- [ ] **D3 — Isolated Live End-to-End Ablation Benchmark (`experiments/run_ablation_benchmark.py`):**
+  - Run 30–50 mixed real images/videos comparing Arm A (`always_enrich`), Arm B (`confidence_threshold`), and Arm C (`scriptify_vkos_gate`), exporting `ablation_metrics.json`, `ablation_summary.md`, and blind human-review CSV to `experiments/results/`.
 
 ## 5. Next Exact Step
-Ready for optional **Phase D (Isolated Research Paper Evaluation Pack in `experiments/`)** when requested.
+Execute **Phase D3**: run the isolated live 3-arm ablation benchmark (`experiments/run_ablation_benchmark.py`) on 30–50 mixed real images/videos without modifying `scriptify/`.
