@@ -1,6 +1,6 @@
 # Scriptify — HANDOFF (Write-Ahead State)
 
-> Last updated: 2026-11-27 21:50 IST · **Phase D1 / D1-UI / D2 COMPLETE & LOCKED** (`170` stratified human DEV annotations saved in `experiments/data/vkos_human_labels_v2.jsonl`, `N = 195` clean DEV VKOS evaluation verified with `0` sealed `TEST` overlap and archived in `docs/PHASE_D_AUDIT.md`; production app `scriptify/**` and `data/models/vkos_baseline_pipeline.joblib` 100% untouched, `D:\My Drive\Visual2Script` strictly READ-ONLY). Ready for **Phase D3** (`experiments/run_ablation_benchmark.py`).
+> Last updated: 2026-11-28 00:36 IST · **Phase D3 COMPLETE (Uncommitted, Awaiting User Review)** — Live 30-sample balanced RTX 3060 3-arm ablation benchmark completed (`30/30` samples, `90/90` live `qwen2_5_vl_3b_4bit` generations, `0` fallbacks, `0` errors, `0` sealed `TEST` overlap); production app `scriptify/**` and `data/models/vkos_baseline_pipeline.joblib` 100% LOCKED, `D:\My Drive\Visual2Script` strictly READ-ONLY.
 > Resume rule: read `GEMINI.md` → this file → continue at the first unchecked `[ ]` item.
 
 ## 1. Verified Baseline Status
@@ -206,8 +206,25 @@
   - 80/20 Held-Out (`156/39`): `LogisticRegression` & `RandomForest` (`Acc 0.8718`, `BalAcc 0.8561`, `F1 0.9206`, `ROC-AUC 0.8460 / 0.8207`), `HistGradientBoosting` (`ROC-AUC 0.8813`, `PR-AUC 0.9696`, `Brier 0.1009`).
   - Subgroups (`LogisticRegression` OOF): `image_only` (`N=162`, `Acc 0.9506`, `BalAcc 0.7207`, `F1 0.9739`, `TN=5/11 SKIP`), `video_only` (`N=33`, conservative `SKIP` abstention `TN=19, FP=0, ROC-AUC=0.7350` under withheld Step 13B features).
   - Probabilities remain uncalibrated (`RAW_UNSPECIFIED_POSTHOC_CALIBRATION_REQUIRED`); `candidate_vkos_pipeline.joblib` stays strictly isolated inside `experiments/results/`.
-- [ ] **D3 — Isolated Live End-to-End Ablation Benchmark (`experiments/run_ablation_benchmark.py`):**
-  - Run 30–50 mixed real images/videos comparing Arm A (`always_enrich`), Arm B (`confidence_threshold`), and Arm C (`scriptify_vkos_gate`), exporting `ablation_metrics.json`, `ablation_summary.md`, and blind human-review CSV to `experiments/results/`.
+### Phase D3 — Live 30-Sample Balanced RTX 3060 Ablation Benchmark (COMPLETE — UNCOMMITTED)
+- **Strict Locks (ZERO EXCEPTIONS):**
+  - **Production App 100% LOCKED:** Do NOT modify ANY file inside `scriptify/**`, `tests/**`, `start_server.bat`, `start_public.bat`, `.env`, `data/models/**`, or `D:\My Drive\Visual2Script\**`.
+  - **Zero Sealed `TEST` Leakage:** Assert `0` overlap with the `1,500` sealed `TEST` IDs in `master_manifest.json`.
+  - **Real RTX 3060 Execution Only:** No fake/simulated runs; raw dumps/blind CSV/decode key strictly under gitignored `experiments/results/`.
+  - **NO Paper Prose:** Factual audit tables and hardware telemetry only.
+- [x] **D3.1 — GPU Check, Balanced 30-Sample Clean DEV Manifest & Minimal Harness Enhancements:**
+  - Verified RTX 3060 (`CUDA: True`), stopped competing `uvicorn` server (`PID 32220`/`33516`), freeing VRAM to `10,337 MiB / 12,288 MiB` available.
+  - Built deterministic `experiments/data/ablation_dev30_manifest.json` (`seed=42`, `15 ENRICH` + `15 SKIP`; `20` images / `10` videos; `25 TRAIN / 5 VAL`; `9` LVIS, `7` Open Images, `4` iNaturalist, `8` MSR-VTT, `2` UCF101; `0` sealed `TEST` overlap; `30/30` files verified read-only on disk).
+  - Updated `experiments/run_ablation_benchmark.py` (isolated; zero touches to `scriptify/`) with `Visual2Script` relative-path resolution, human ground-truth agreement metrics, `p95` latency, peak VRAM MB/GB, fallback/error counters, exact Stage 13 timing wrapper, per-sample CUDA cache cleanup, incremental JSON checkpointing, and fail-fast GPU preflight + per-sample fallback abort guards.
+- [x] **D3.2 — 2-Sample Live GPU Smoke Check (`1` image + `1` video):**
+  - Passed cleanly on RTX 3060 (`smoke2_*` in `experiments/results/`): `LVIS_000877` (`GT=SKIP`: A=`ENRICH`, B=`ENRICH`, C=`SKIP`, `2.39 GB` alloc) + `UCF_000259` (`GT=ENRICH`: A=`ENRICH`, B=`SKIP`, C=`UNKNOWN` suppressing uncorroborated zero-shot celebrity guesses, `3.00 GB` alloc / `3.09 GB` res, `63.6 s` warm E2E); `0` errors, `0` fallbacks, `100%` `qwen2_5_vl_3b_4bit`.
+- [x] **D3.3 — Repair Local SSD `scipy==1.17.1` / `scikit-learn==1.9.1` & Complete Full 30-Sample Live RTX 3060 3-Arm Ablation Run:**
+  - Installed ONLY exact pinned `scipy==1.17.1` & `scikit-learn==1.9.1` (`--no-deps --no-cache-dir`) to `C:\scriptify_cache\scipy_sklearn_local` + wired pure-ASCII `.pth` file (`.venv\Lib\site-packages\_local_scipy_sklearn_fix.pth`) without modifying `torch`, `numpy`, `transformers`, or any other package.
+  - Verified `pandas 3.0.6`, `scipy 1.17.1`, `sklearn 1.9.1`, `joblib 1.6.0`, `torch 2.11.0+cu128` (`CUDA: True`), and `vkos_baseline_pipeline.joblib` loaded cleanly with SHA-256 `7424eaf21c6fc866628f11565c950d588a1f969d6e68a790c664abceb9ea9226`.
+  - Stripped ONLY the 11 fallback-tainted rows (`20–30`) from `experiments/results/ablation_metrics.json`, preserved pristine GPU samples `1–19`, and cleanly resumed samples `20–30` on RTX 3060: **30/30 complete (`5,236.48 s` total wall)**, **`0` fallbacks / `0` errors** (`90/90` `qwen2_5_vl_3b_4bit`), peak VRAM **`3,670.3 MB` (`3.58 GB`) alloc / `3,748.0 MB` (`3.66 GB`) res**, **`66.7%` Wikidata detail calls saved** (`10` vs `30`), **`93.3%` SKIP specificity (`TN=14, FP=1`)** vs `Arm A (TN=0, FP=15)` and `Arm B (TN=11, FP=4)`, blind review CSV exported (`90` rows).
+- [x] **D3.4 — Archive Verified Results & Verify Isolation (STOPPED BEFORE COMMITTING):**
+  - Appended Section 5 (`Phase D3 Verified Live RTX 3060 Ablation Results`) to `docs/PHASE_D_AUDIT.md`.
+  - Final verification gate (joblib SHA-256, `git status`, `git diff`, 52-test `pytest`) executed; awaiting user approval before committing.
 
 ## 5. Next Exact Step
-Execute **Phase D3**: run the isolated live 3-arm ablation benchmark (`experiments/run_ablation_benchmark.py`) on 30–50 mixed real images/videos without modifying `scriptify/`.
+Await user review of Phase D3 verified `N = 30` RTX 3060 ablation results before committing isolated Phase D3 files (`docs/HANDOFF.md`, `docs/PHASE_D_AUDIT.md`, `experiments/run_ablation_benchmark.py`, `experiments/data/ablation_dev30_manifest.json`).

@@ -1,0 +1,357 @@
+{
+  "manifest_name": "ablation_dev30_balanced",
+  "random_seed": 42,
+  "total_samples": 30,
+  "sealed_test_overlap": 0,
+  "class_counts": {
+    "SKIP": 15,
+    "ENRICH": 15
+  },
+  "modality_counts": {
+    "image": 20,
+    "video": 10
+  },
+  "split_counts": {
+    "TRAIN": 25,
+    "VALIDATION": 5
+  },
+  "dataset_counts": {
+    "LVIS": 9,
+    "Open Images": 7,
+    "iNaturalist": 4,
+    "UCF101": 2,
+    "MSR-VTT": 8
+  },
+  "records": [
+    {
+      "sample_id": "LVIS_000877",
+      "split": "TRAIN",
+      "dataset": "LVIS",
+      "modality": "image",
+      "source_path": "data/raw/lvis/images/000000481759.jpg",
+      "filename": "000000481759.jpg",
+      "binary_target": 0,
+      "human_label": "SKIP",
+      "label_source": "human_cli_v2"
+    },
+    {
+      "sample_id": "OI_000570",
+      "split": "TRAIN",
+      "dataset": "Open Images",
+      "modality": "image",
+      "source_path": "data/raw/open_images/train/data/0328fadd3ef5b818.jpg",
+      "filename": "0328fadd3ef5b818.jpg",
+      "binary_target": 1,
+      "human_label": "ENRICH",
+      "label_source": "human_cli_v2"
+    },
+    {
+      "sample_id": "INAT_000459",
+      "split": "TRAIN",
+      "dataset": "iNaturalist",
+      "modality": "image",
+      "source_path": "data/raw/inaturalist/images/train_mini/03305_Animalia_Chordata_Aves_Caprimulgiformes_Trochilidae_Anthracothorax_prevostii/6b34bfae-f2c0-4ac0-9905-7d6af2da938a.jpg",
+      "filename": "6b34bfae-f2c0-4ac0-9905-7d6af2da938a.jpg",
+      "binary_target": 1,
+      "human_label": "ENRICH",
+      "label_source": "human_cli_v2"
+    },
+    {
+      "sample_id": "UCF_000259",
+      "split": "TRAIN",
+      "dataset": "UCF101",
+      "modality": "video",
+      "source_path": "data/raw/UCF101/UCF-101/BoxingSpeedBag/v_BoxingSpeedBag_g16_c03.avi",
+      "filename": "v_BoxingSpeedBag_g16_c03.avi",
+      "binary_target": 1,
+      "human_label": "ENRICH",
+      "label_source": "historical_pilot_step13c"
+    },
+    {
+      "sample_id": "MSRVTT_000176",
+      "split": "TRAIN",
+      "dataset": "MSR-VTT",
+      "modality": "video",
+      "source_path": "data/raw/MSRVTT/videos/all/video7106.mp4",
+      "filename": "video7106.mp4",
+      "binary_target": 1,
+      "human_label": "ENRICH",
+      "label_source": "human_cli_v2"
+    },
+    {
+      "sample_id": "OI_002107",
+      "split": "VALIDATION",
+      "dataset": "Open Images",
+      "modality": "image",
+      "source_path": "data/raw/open_images/train/data/7c8adcde63a4d91a.jpg",
+      "filename": "7c8adcde63a4d91a.jpg",
+      "binary_target": 0,
+      "human_label": "SKIP",
+      "label_source": "historical_pilot_step13c"
+    },
+    {
+      "sample_id": "OI_001884",
+      "split": "VALIDATION",
+      "dataset": "Open Images",
+      "modality": "image",
+      "source_path": "data/raw/open_images/train/data/17585846127c850b.jpg",
+      "filename": "17585846127c850b.jpg",
+      "binary_target": 1,
+      "human_label": "ENRICH",
+      "label_source": "human_cli_v2"
+    },
+    {
+      "sample_id": "MSRVTT_001060",
+      "split": "TRAIN",
+      "dataset": "MSR-VTT",
+      "modality": "video",
+      "source_path": "data/raw/MSRVTT/videos/all/video1060.mp4",
+      "filename": "video1060.mp4",
+      "binary_target": 0,
+      "human_label": "SKIP",
+      "label_source": "historical_pilot_step13c"
+    },
+    {
+      "sample_id": "MSRVTT_000003",
+      "split": "TRAIN",
+      "dataset": "MSR-VTT",
+      "modality": "video",
+      "source_path": "data/raw/MSRVTT/videos/all/video4213.mp4",
+      "filename": "video4213.mp4",
+      "binary_target": 0,
+      "human_label": "SKIP",
+      "label_source": "human_cli_v2"
+    },
+    {
+      "sample_id": "LVIS_001578",
+      "split": "TRAIN",
+      "dataset": "LVIS",
+      "modality": "image",
+      "source_path": "data/raw/lvis/images/000000086357.jpg",
+      "filename": "000000086357.jpg",
+      "binary_target": 1,
+      "human_label": "ENRICH",
+      "label_source": "human_cli_v2"
+    },
+    {
+      "sample_id": "INAT_000124",
+      "split": "TRAIN",
+      "dataset": "iNaturalist",
+      "modality": "image",
+      "source_path": "data/raw/inaturalist/images/train_mini/00414_Animalia_Arthropoda_Insecta_Coleoptera_Tenebrionidae_Eleodes_obscura/d6c466d6-dbea-460e-accc-a9eeff9782e5.jpg",
+      "filename": "d6c466d6-dbea-460e-accc-a9eeff9782e5.jpg",
+      "binary_target": 1,
+      "human_label": "ENRICH",
+      "label_source": "human_cli_v2"
+    },
+    {
+      "sample_id": "LVIS_000839",
+      "split": "TRAIN",
+      "dataset": "LVIS",
+      "modality": "image",
+      "source_path": "data/raw/lvis/images/000000575222.jpg",
+      "filename": "000000575222.jpg",
+      "binary_target": 0,
+      "human_label": "SKIP",
+      "label_source": "human_cli_v2"
+    },
+    {
+      "sample_id": "MSRVTT_000064",
+      "split": "TRAIN",
+      "dataset": "MSR-VTT",
+      "modality": "video",
+      "source_path": "data/raw/MSRVTT/videos/all/video9491.mp4",
+      "filename": "video9491.mp4",
+      "binary_target": 0,
+      "human_label": "SKIP",
+      "label_source": "human_cli_v2"
+    },
+    {
+      "sample_id": "LVIS_000781",
+      "split": "TRAIN",
+      "dataset": "LVIS",
+      "modality": "image",
+      "source_path": "data/raw/lvis/images/000000145238.jpg",
+      "filename": "000000145238.jpg",
+      "binary_target": 1,
+      "human_label": "ENRICH",
+      "label_source": "human_cli_v2"
+    },
+    {
+      "sample_id": "OI_001861",
+      "split": "VALIDATION",
+      "dataset": "Open Images",
+      "modality": "image",
+      "source_path": "data/raw/open_images/train/data/d28bfa0927ecbcf6.jpg",
+      "filename": "d28bfa0927ecbcf6.jpg",
+      "binary_target": 1,
+      "human_label": "ENRICH",
+      "label_source": "historical_pilot_step13c"
+    },
+    {
+      "sample_id": "UCF_000401",
+      "split": "TRAIN",
+      "dataset": "UCF101",
+      "modality": "video",
+      "source_path": "data/raw/UCF101/UCF-101/FloorGymnastics/v_FloorGymnastics_g06_c05.avi",
+      "filename": "v_FloorGymnastics_g06_c05.avi",
+      "binary_target": 1,
+      "human_label": "ENRICH",
+      "label_source": "historical_pilot_step13c"
+    },
+    {
+      "sample_id": "MSRVTT_000302",
+      "split": "TRAIN",
+      "dataset": "MSR-VTT",
+      "modality": "video",
+      "source_path": "data/raw/MSRVTT/videos/all/video5424.mp4",
+      "filename": "video5424.mp4",
+      "binary_target": 0,
+      "human_label": "SKIP",
+      "label_source": "human_cli_v2"
+    },
+    {
+      "sample_id": "OI_001184",
+      "split": "TRAIN",
+      "dataset": "Open Images",
+      "modality": "image",
+      "source_path": "data/raw/open_images/train/data/2885a9d751a9d4c6.jpg",
+      "filename": "2885a9d751a9d4c6.jpg",
+      "binary_target": 0,
+      "human_label": "SKIP",
+      "label_source": "historical_pilot_step13c"
+    },
+    {
+      "sample_id": "OI_001453",
+      "split": "TRAIN",
+      "dataset": "Open Images",
+      "modality": "image",
+      "source_path": "data/raw/open_images/train/data/184235c2d0edd50c.jpg",
+      "filename": "184235c2d0edd50c.jpg",
+      "binary_target": 0,
+      "human_label": "SKIP",
+      "label_source": "historical_pilot_step13c"
+    },
+    {
+      "sample_id": "INAT_000017",
+      "split": "TRAIN",
+      "dataset": "iNaturalist",
+      "modality": "image",
+      "source_path": "data/raw/inaturalist/images/train_mini/05002_Animalia_Chordata_Reptilia_Squamata_Gekkonidae_Gekko_chinensis/7f92b0b8-488e-4957-b100-49893b479c6c.jpg",
+      "filename": "7f92b0b8-488e-4957-b100-49893b479c6c.jpg",
+      "binary_target": 0,
+      "human_label": "SKIP",
+      "label_source": "human_cli_v2"
+    },
+    {
+      "sample_id": "LVIS_002004",
+      "split": "VALIDATION",
+      "dataset": "LVIS",
+      "modality": "image",
+      "source_path": "data/raw/lvis/images/000000042439.jpg",
+      "filename": "000000042439.jpg",
+      "binary_target": 1,
+      "human_label": "ENRICH",
+      "label_source": "human_cli_v2"
+    },
+    {
+      "sample_id": "MSRVTT_000056",
+      "split": "TRAIN",
+      "dataset": "MSR-VTT",
+      "modality": "video",
+      "source_path": "data/raw/MSRVTT/videos/all/video5114.mp4",
+      "filename": "video5114.mp4",
+      "binary_target": 1,
+      "human_label": "ENRICH",
+      "label_source": "human_cli_v2"
+    },
+    {
+      "sample_id": "MSRVTT_000091",
+      "split": "TRAIN",
+      "dataset": "MSR-VTT",
+      "modality": "video",
+      "source_path": "data/raw/MSRVTT/videos/all/video6249.mp4",
+      "filename": "video6249.mp4",
+      "binary_target": 1,
+      "human_label": "ENRICH",
+      "label_source": "human_cli_v2"
+    },
+    {
+      "sample_id": "LVIS_000658",
+      "split": "TRAIN",
+      "dataset": "LVIS",
+      "modality": "image",
+      "source_path": "data/raw/lvis/images/000000307703.jpg",
+      "filename": "000000307703.jpg",
+      "binary_target": 0,
+      "human_label": "SKIP",
+      "label_source": "historical_pilot_step13c"
+    },
+    {
+      "sample_id": "LVIS_000021",
+      "split": "TRAIN",
+      "dataset": "LVIS",
+      "modality": "image",
+      "source_path": "data/raw/lvis/images/000000096034.jpg",
+      "filename": "000000096034.jpg",
+      "binary_target": 1,
+      "human_label": "ENRICH",
+      "label_source": "human_cli_v2"
+    },
+    {
+      "sample_id": "LVIS_000326",
+      "split": "TRAIN",
+      "dataset": "LVIS",
+      "modality": "image",
+      "source_path": "data/raw/lvis/images/000000516474.jpg",
+      "filename": "000000516474.jpg",
+      "binary_target": 0,
+      "human_label": "SKIP",
+      "label_source": "human_cli_v2"
+    },
+    {
+      "sample_id": "LVIS_000515",
+      "split": "TRAIN",
+      "dataset": "LVIS",
+      "modality": "image",
+      "source_path": "data/raw/lvis/images/000000573622.jpg",
+      "filename": "000000573622.jpg",
+      "binary_target": 0,
+      "human_label": "SKIP",
+      "label_source": "human_cli_v2"
+    },
+    {
+      "sample_id": "MSRVTT_000025",
+      "split": "TRAIN",
+      "dataset": "MSR-VTT",
+      "modality": "video",
+      "source_path": "data/raw/MSRVTT/videos/all/video9945.mp4",
+      "filename": "video9945.mp4",
+      "binary_target": 0,
+      "human_label": "SKIP",
+      "label_source": "human_cli_v2"
+    },
+    {
+      "sample_id": "OI_001899",
+      "split": "VALIDATION",
+      "dataset": "Open Images",
+      "modality": "image",
+      "source_path": "data/raw/open_images/train/data/6d2af63b74e06946.jpg",
+      "filename": "6d2af63b74e06946.jpg",
+      "binary_target": 0,
+      "human_label": "SKIP",
+      "label_source": "historical_pilot_step13c"
+    },
+    {
+      "sample_id": "INAT_000500",
+      "split": "TRAIN",
+      "dataset": "iNaturalist",
+      "modality": "image",
+      "source_path": "data/raw/inaturalist/images/train_mini/04627_Animalia_Chordata_Mammalia_Artiodactyla_Bovidae_Gazella_gazella/ef9e61ef-0946-4752-b6d3-a2978f9f227b.jpg",
+      "filename": "ef9e61ef-0946-4752-b6d3-a2978f9f227b.jpg",
+      "binary_target": 1,
+      "human_label": "ENRICH",
+      "label_source": "human_cli_v2"
+    }
+  ]
+}

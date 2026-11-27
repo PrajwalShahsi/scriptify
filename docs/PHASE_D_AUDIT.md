@@ -244,3 +244,48 @@ Verified live on `2026-11-22T19:26:22Z` (`random_state = 42`, in-fold `ColumnTra
 
 > [!IMPORTANT]
 > **Calibration & Artifact Isolation Note:** Output probabilities for all `N = 195` candidate models carry status `RAW_UNSPECIFIED_POSTHOC_CALIBRATION_REQUIRED` (uncalibrated raw probabilities; post-hoc calibration not yet applied). The serialized `candidate_vkos_pipeline.joblib` remains strictly quarantined inside gitignored `experiments/results/` and does NOT replace or modify production `data/models/vkos_baseline_pipeline.joblib` (SHA-256 `7424eaf21c6fc866628f11565c950d588a1f969d6e68a790c664abceb9ea9226`).
+
+---
+
+## 5. Phase D3 Verified Live RTX 3060 Ablation Results (`N = 30` Balanced Clean DEV Cohort, `0` Sealed `TEST` Overlap)
+
+### 5.1 Cohort Composition & Execution Provenance
+| Property | Verified Fact (`experiments/results/ablation_metrics.json`) |
+|---|---|
+| **Generated (UTC)** | `2026-11-27T19:04:32.979493+00:00` (`status = COMPLETE`, `total_wall_seconds = 5,236.48 s`) |
+| **Manifest Path** | `experiments/data/ablation_dev30_manifest.json` (`random_seed = 42`, `30/30` source files read-only inside `D:\My Drive\Visual2Script`) |
+| **Human Ground-Truth Balance** | **`15 ENRICH` (`50.0%`)** / **`15 SKIP` (`50.0%`)** (`10` image + `5` video per class) |
+| **Modality / Split Breakdown** | Modality: **`20` images**, **`10` videos** · Manifest Splits: **`25 TRAIN`**, **`5 VALIDATION`**, **`0 TEST`** |
+| **Dataset Breakdown** | `LVIS: 9`, `Open Images: 7`, `iNaturalist: 4`, `MSR-VTT: 8`, `UCF101: 2` |
+| **Sealed `TEST` Overlap** | **`0`** (programmatically asserted against all `1,500` sealed `TEST` IDs in `master_manifest.json`) |
+| **Hardware & Stack** | `NVIDIA GeForce RTX 3060` (`12 GB VRAM`, `cuda = True`), frozen 13-stage `PipelineRunner` (`Grounding DINO Swin-T` + `OpenCLIP ViT-B/32` + `EasyOCR` + `vkos_baseline_pipeline.joblib` + `Qwen/Qwen2.5-VL-3B-Instruct` 4-bit NF4), `style = youtube_creator`, `EXECUTION_MODE = auto`, `force_cpu = False` |
+| **Shared Upstream Wikidata Search Calls** | `253` (identical upstream perception/search pass shared across all 3 arms per sample) |
+| **Frozen Production Model** | `data/models/vkos_baseline_pipeline.joblib` — **100% UNTOUCHED** (SHA-256 `7424eaf21c6fc866628f11565c950d588a1f969d6e68a790c664abceb9ea9226`, `UNCALIBRATED_PILOT_ESTIMATE`) |
+
+### 5.2 Three-Arm Live End-to-End Comparison (`N = 30` × `3` Arms = `90` Live GPU Generations)
+
+| Arm | ENRICH | SKIP | UNKNOWN (Abstain Rate) | Wikidata Detail Calls | Calls Saved vs. Always | Human Agreement (BalAcc; TN/FP/FN/TP) | Latency Mean / Med / P95 (s) | Mean Words | Peak CUDA VRAM Alloc / Res (MB / GB) | Fallbacks / Errors |
+|---|---:|---:|---:|---:|---:|---|---:|---:|---|---:|
+| **Arm A: Always Enrich** | 30 | 0 | 0 (`0.0%`) | 30 | 0 (`0.0%`) | `15/30` (`50.0%`, BalAcc `0.500`; `0/15/0/15`) | `134.07 / 88.21 / 356.43` | `202.1` | `3,670.3 MB (3.58 GB) / 3,748.0 MB (3.66 GB)` | `0 / 0` |
+| **Arm B: Fixed Confidence Threshold** (`res >= 0.50`, `vv >= 0.25`) | 11 | 19 | 0 (`63.3%`) | 11 | 19 (`63.3%`) | `18/30` (`60.0%`, BalAcc `0.600`; `11/4/8/7`) | `118.23 / 62.73 / 347.47` | `208.4` | `3,670.3 MB (3.58 GB) / 3,748.0 MB (3.66 GB)` | `0 / 0` |
+| **Arm C: Scriptify VKOS Gate** (Frozen Production) | 5 | 6 | 19 (`83.3%`) | 10 | 20 (`66.7%`) | `18/30` (`60.0%`, BalAcc `0.600`; `14/1/11/4`) | `120.96 / 71.55 / 349.14` | `228.3` | `3,670.3 MB (3.58 GB) / 3,748.0 MB (3.66 GB)` | `0 / 0` |
+
+### 5.3 Modality Telemetry & Factual Audit Notes
+- **Modality Latency & VRAM Split (`N = 20` images / `N = 10` videos):**
+  - **Images (`n = 20`):** peak VRAM allocated `3,670.3 MB` (`3.58 GB`); median E2E latency `77.71 s` (Arm A), `61.03 s` (Arm B), `69.60 s` (Arm C).
+  - **Videos (`n = 10`):** peak VRAM allocated `3,109.2 MB` (`3.04 GB`); median E2E latency `103.62 s` (Arm A), `77.82 s` (Arm B), `80.90 s` (Arm C).
+- **Selectivity & False-Positive Enrichment Suppression:**
+  - `Arm A (Always Enrich)` enriches `15/15` human-labeled `SKIP` records (`FP = 15`, `0.0%` specificity).
+  - `Arm B (Fixed Confidence Threshold)` reduces false positives to `4/15` (`TN = 11`, `73.3%` specificity, `63.6%` `ENRICH` precision `7/11`), but cannot distinguish `SKIP` from ungrounded `UNKNOWN`.
+  - `Arm C (Scriptify VKOS Gate)` reduces false-positive enrichments to **`1/15`** (`TN = 14`, **`93.3%` specificity**, **`80.0%` `ENRICH` precision `4/5`**), explicitly routing `19` ungrounded scenes to `UNKNOWN` and `6` generic/incompatible scenes to `SKIP`, at the tradeoff of higher `FN = 11` (conservative recall `4/15 = 26.7%`).
+- **Arm C Detail-Call Accounting (`10` calls across `5` `ENRICH` samples; `0` across all `25` `SKIP`/`UNKNOWN` samples):**
+  - Multi-entity enrichment on the `5` `ENRICH` decisions accounts for all `10` Wikidata `get_entity_details` calls: `INAT_000459` (`1` call, `Trochilidae`, `GT=ENRICH`), `OI_001884` (`2` calls, `Ralf`, `GT=ENRICH`), `LVIS_001578` (`3` calls, `Peregrine Falcon`, `GT=ENRICH`), `UCF_000401` (`3` calls, `LeBron James`, `GT=ENRICH`), and `OI_001899` (`1` call, `Iron Man`, `GT=SKIP` — sole FP). All `25` `SKIP`/`UNKNOWN` samples issued `0` detail calls (`66.7%` total detail-call reduction vs. Arm A).
+- **Zero Degraded Runs:** All `90 / 90` arm executions (`30 × 3`) completed with real `Grounding DINO`, real `vkos_baseline_pipeline.joblib`, and real `Qwen/Qwen2.5-VL-3B-Instruct` 4-bit NF4 (`0` fallbacks, `0` errors), enforced by fail-fast preflight and per-sample guards in `experiments/run_ablation_benchmark.py`.
+
+### 5.4 Blind Human Review Artifacts (Gitignored under `experiments/results/`)
+| Artifact | Path | Verified Count |
+|---|---|---|
+| **Blind Human Review CSV** | `experiments/results/ablation_blind_review.csv` | **`90` rows** (`30` unique samples × `3` randomized blind arms `Arm_1`–`Arm_3`) |
+| **Blind Decode Key JSON** | `experiments/results/ablation_blind_key.json` | **`90` entries** |
+| **Full Per-Sample Metrics JSON** | `experiments/results/ablation_metrics.json` | `30` complete records (`status = COMPLETE`, `sealed_test_overlap = 0`) |
+| **Markdown Summary** | `experiments/results/ablation_summary.md` | Generated directly by `experiments/run_ablation_benchmark.py` |
