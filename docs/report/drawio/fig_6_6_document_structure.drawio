@@ -1,128 +1,130 @@
-<mxfile host="app.diagrams.net" agent="Scriptify Phase R1" type="device">
-  <diagram id="Fig_6.6_Document_Structure" name="Fig 6.6 Document Structure">
-    <mxGraphModel dx="1600" dy="1000" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1900" pageHeight="1220" math="0" shadow="0">
+<mxfile host="app.diagrams.net" agent="Scriptify Phase R1.5" type="device">
+  <diagram id="JSON_Document_Structure" name="JSON Document Structure">
+    <mxGraphModel dx="1300" dy="950" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1250" pageHeight="1150" math="0" shadow="0">
       <root>
         <mxCell id="0" />
         <mxCell id="1" parent="0" />
-        <mxCell id="c2" value="Fig 6.6 — File-Based JSON Document Structure (Production Jobs, Human Labels &amp;amp; Ablation Store)" style="text;html=1;align=left;verticalAlign=middle;fontSize=17;fontStyle=1;fontColor=#1F3A5F;fontFamily=Helvetica;" vertex="1" parent="1">
-          <mxGeometry x="40" y="10" width="1500" height="38" as="geometry" />
+        <mxCell id="c2" value="JobRecord (data/jobs/{job_id}.json)" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#1F3A5F;strokeColor=#1F3A5F;strokeWidth=1.2;fontColor=#FFFFFF;fontStyle=1;fontSize=12.5;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=6;fontFamily=Helvetica;" vertex="1" parent="1">
+          <mxGeometry x="25" y="25" width="350" height="34" as="geometry" />
         </mxCell>
-        <mxCell id="c3" value="JobRecord — data/jobs/{job_id}.json" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#1F3A5F;strokeColor=#1F3A5F;strokeWidth=1.2;fontColor=#FFFFFF;fontStyle=1;fontSize=11;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=6;fontFamily=Helvetica;" vertex="1" parent="1">
-          <mxGeometry x="40" y="70" width="420" height="30" as="geometry" />
+        <mxCell id="c3" value="[PK] job_id: str&lt;br&gt;status: JobStatusType&lt;br&gt;stage: str · progress_pct: int&lt;br&gt;message: str | null&lt;br&gt;error: str | null&lt;br&gt;[EMBED] result: PipelineResult | null&lt;br&gt;created_at: str (ISO-8601)&lt;br&gt;completed_at: str | null&lt;br&gt;_backend: str" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#1F3A5F;strokeWidth=1.2;fontColor=#0F172A;fontSize=11.5;align=left;verticalAlign=top;spacingLeft=8;spacingRight=6;spacingTop=6;fontFamily=Courier New;" vertex="1" parent="1">
+          <mxGeometry x="25" y="59" width="350" height="174" as="geometry" />
         </mxCell>
-        <mxCell id="c4" value="job_id: str (job-{24hex})&lt;br&gt;status: JobStatusType {PENDING|SUBMITTED|&lt;br&gt;  RUNNING|COMPLETED|FAILED|EXECUTION_UNAVAILABLE}&lt;br&gt;stage: str&lt;br&gt;progress_pct: int (0..100)&lt;br&gt;message: str | null&lt;br&gt;error: str | null&lt;br&gt;result: PipelineResult | null&lt;br&gt;created_at: str (ISO-8601 UTC)&lt;br&gt;completed_at: str | null&lt;br&gt;_backend: str {local_gpu|local_cpu|kaggle}" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#1F3A5F;strokeWidth=1.2;fontColor=#0F172A;fontSize=10.5;align=left;verticalAlign=top;spacingLeft=8;spacingRight=6;spacingTop=6;fontFamily=Courier New;" vertex="1" parent="1">
-          <mxGeometry x="40" y="100" width="420" height="201" as="geometry" />
+        <mxCell id="c4" value="PipelineResult (data/results/{id}.json)" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#1F3A5F;strokeColor=#1F3A5F;strokeWidth=1.2;fontColor=#FFFFFF;fontStyle=1;fontSize=12.5;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=6;fontFamily=Helvetica;" vertex="1" parent="1">
+          <mxGeometry x="25" y="295" width="350" height="34" as="geometry" />
         </mxCell>
-        <mxCell id="c5" value="PipelineResult — result &amp;amp; data/results/{id}_result.json" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#1F3A5F;strokeColor=#1F3A5F;strokeWidth=1.2;fontColor=#FFFFFF;fontStyle=1;fontSize=11;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=6;fontFamily=Helvetica;" vertex="1" parent="1">
-          <mxGeometry x="40" y="395" width="420" height="30" as="geometry" />
+        <mxCell id="c5" value="[FK] sample_id: str&lt;br&gt;modality: Modality {image|video}&lt;br&gt;media_path: str&lt;br&gt;[EMBED] script: GeneratedScript&lt;br&gt;[EMBED] vkos_decision: VKOSDecision&lt;br&gt;[EMBED] enrichment: EnrichmentResult?&lt;br&gt;objects: List[Detection]&lt;br&gt;tracks: List[Track]&lt;br&gt;ocr_texts: List[str]&lt;br&gt;candidate_generation: CandidateGen&lt;br&gt;ranked_entities: List[EntityResolution]&lt;br&gt;verification_results: List[VisualVerif]&lt;br&gt;[EMBED] provenance: ProvenanceRecord" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#1F3A5F;strokeWidth=1.2;fontColor=#0F172A;fontSize=11.5;align=left;verticalAlign=top;spacingLeft=8;spacingRight=6;spacingTop=6;fontFamily=Courier New;" vertex="1" parent="1">
+          <mxGeometry x="25" y="329" width="350" height="246" as="geometry" />
         </mxCell>
-        <mxCell id="c6" value="sample_id: str&lt;br&gt;modality: Modality {image|video}&lt;br&gt;media_path: str&lt;br&gt;script: GeneratedScript&lt;br&gt;vkos_decision: VKOSDecision&lt;br&gt;enrichment: EnrichmentResult | null&lt;br&gt;objects: List[Detection]&lt;br&gt;tracks: List[Track]&lt;br&gt;ocr_texts: List[str]&lt;br&gt;candidate_generation: CandidateGenerationResult&lt;br&gt;ranked_entities: List[EntityResolution]&lt;br&gt;verification_results: List[VisualVerification]&lt;br&gt;provenance: ProvenanceRecord&lt;br&gt;metadata: Dict[str, Any]" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#1F3A5F;strokeWidth=1.2;fontColor=#0F172A;fontSize=10.5;align=left;verticalAlign=top;spacingLeft=8;spacingRight=6;spacingTop=6;fontFamily=Courier New;" vertex="1" parent="1">
-          <mxGeometry x="40" y="425" width="420" height="252" as="geometry" />
+        <mxCell id="c6" value="EnrichmentResult (nested)" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#1F3A5F;strokeColor=#1F3A5F;strokeWidth=1.2;fontColor=#FFFFFF;fontStyle=1;fontSize=12.5;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=6;fontFamily=Helvetica;" vertex="1" parent="1">
+          <mxGeometry x="25" y="665" width="350" height="34" as="geometry" />
         </mxCell>
-        <mxCell id="c7" value="EnrichmentResult &amp;amp; EnrichmentFact[]" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#1F3A5F;strokeColor=#1F3A5F;strokeWidth=1.2;fontColor=#FFFFFF;fontStyle=1;fontSize=11;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=6;fontFamily=Helvetica;" vertex="1" parent="1">
-          <mxGeometry x="40" y="760" width="420" height="30" as="geometry" />
+        <mxCell id="c7" value="status: str {ENRICHED|NONE}&lt;br&gt;[FK] qid: str | null&lt;br&gt;entity_label: str | null&lt;br&gt;summary: str | null&lt;br&gt;facts: List[EnrichmentFact]" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#1F3A5F;strokeWidth=1.2;fontColor=#0F172A;fontSize=11.5;align=left;verticalAlign=top;spacingLeft=8;spacingRight=6;spacingTop=6;fontFamily=Courier New;" vertex="1" parent="1">
+          <mxGeometry x="25" y="699" width="350" height="102" as="geometry" />
         </mxCell>
-        <mxCell id="c8" value="status: str (ENRICHED | NONE)&lt;br&gt;qid: str | null (e.g. Q739089)&lt;br&gt;entity_label: str | null&lt;br&gt;summary: str | null&lt;br&gt;facts: List[EnrichmentFact {property_id,&lt;br&gt;  property_label, value_label, source_url}]" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#1F3A5F;strokeWidth=1.2;fontColor=#0F172A;fontSize=10.5;align=left;verticalAlign=top;spacingLeft=8;spacingRight=6;spacingTop=6;fontFamily=Courier New;" vertex="1" parent="1">
-          <mxGeometry x="40" y="790" width="420" height="116" as="geometry" />
+        <mxCell id="c8" value="&lt;b&gt;Data Tree Legend:&lt;/b&gt;&lt;br&gt;— Solid arrow: nested JSON composition&lt;br&gt;- - Dashed arrow: shared 13-key VKOSFeatures&lt;br&gt;[PK] Primary document key · [FK] Manifest DEV ID (0 sealed TEST) · Attributes/types only" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#475569;strokeWidth=1.1;dashed=1;fontColor=#0F172A;fontSize=11.5;align=left;verticalAlign=middle;spacing=8;fontFamily=Helvetica;" vertex="1" parent="1">
+          <mxGeometry x="25" y="860" width="350" height="145" as="geometry" />
         </mxCell>
-        <mxCell id="c9" value="GeneratedScript (result.script)" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#1F3A5F;strokeColor=#1F3A5F;strokeWidth=1.2;fontColor=#FFFFFF;fontStyle=1;fontSize=11;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=6;fontFamily=Helvetica;" vertex="1" parent="1">
-          <mxGeometry x="500" y="70" width="420" height="30" as="geometry" />
+        <mxCell id="c9" value="GeneratedScript (nested)" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#1F3A5F;strokeColor=#1F3A5F;strokeWidth=1.2;fontColor=#FFFFFF;fontStyle=1;fontSize=12.5;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=6;fontFamily=Helvetica;" vertex="1" parent="1">
+          <mxGeometry x="450" y="25" width="350" height="34" as="geometry" />
         </mxCell>
-        <mxCell id="c10" value="sample_id: str&lt;br&gt;narration_script: str&lt;br&gt;script_style: str&lt;br&gt;word_count: int&lt;br&gt;generation_method: str (qwen2_5_vl_3b_4bit&lt;br&gt;  | deterministic_grounded_fallback)&lt;br&gt;facts_referenced: List[str]&lt;br&gt;provenance_trace: Dict[str, Any]" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#1F3A5F;strokeWidth=1.2;fontColor=#0F172A;fontSize=10.5;align=left;verticalAlign=top;spacingLeft=8;spacingRight=6;spacingTop=6;fontFamily=Courier New;" vertex="1" parent="1">
-          <mxGeometry x="500" y="100" width="420" height="150" as="geometry" />
+        <mxCell id="c10" value="[FK] sample_id: str&lt;br&gt;narration_script: str&lt;br&gt;script_style: str&lt;br&gt;word_count: int&lt;br&gt;generation_method: str&lt;br&gt;facts_referenced: List[str]&lt;br&gt;provenance_trace: Dict" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#1F3A5F;strokeWidth=1.2;fontColor=#0F172A;fontSize=11.5;align=left;verticalAlign=top;spacingLeft=8;spacingRight=6;spacingTop=6;fontFamily=Courier New;" vertex="1" parent="1">
+          <mxGeometry x="450" y="59" width="350" height="138" as="geometry" />
         </mxCell>
-        <mxCell id="c11" value="VKOSDecision (result.vkos_decision)" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#1F3A5F;strokeColor=#1F3A5F;strokeWidth=1.2;fontColor=#FFFFFF;fontStyle=1;fontSize=11;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=6;fontFamily=Helvetica;" vertex="1" parent="1">
-          <mxGeometry x="500" y="290" width="420" height="30" as="geometry" />
+        <mxCell id="c11" value="VKOSDecision (nested)" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#1F3A5F;strokeColor=#1F3A5F;strokeWidth=1.2;fontColor=#FFFFFF;fontStyle=1;fontSize=12.5;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=6;fontFamily=Helvetica;" vertex="1" parent="1">
+          <mxGeometry x="450" y="245" width="350" height="34" as="geometry" />
         </mxCell>
-        <mxCell id="c12" value="decision: VKOSDecisionType {ENRICH|SKIP|UNKNOWN}&lt;br&gt;enrich_probability: float | null&lt;br&gt;threshold_used: float (0.50)&lt;br&gt;model_name: str&lt;br&gt;model_calibration_status: str&lt;br&gt;  (UNCALIBRATED_PILOT_ESTIMATE)&lt;br&gt;reason: str | null" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#1F3A5F;strokeWidth=1.2;fontColor=#0F172A;fontSize=10.5;align=left;verticalAlign=top;spacingLeft=8;spacingRight=6;spacingTop=6;fontFamily=Courier New;" vertex="1" parent="1">
-          <mxGeometry x="500" y="320" width="420" height="133" as="geometry" />
+        <mxCell id="c12" value="decision: VKOSDecisionType&lt;br&gt;enrich_probability: float | null&lt;br&gt;threshold_used: float (0.50)&lt;br&gt;model_name: str&lt;br&gt;model_calibration_status: str&lt;br&gt;reason: str | null" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#1F3A5F;strokeWidth=1.2;fontColor=#0F172A;fontSize=11.5;align=left;verticalAlign=top;spacingLeft=8;spacingRight=6;spacingTop=6;fontFamily=Courier New;" vertex="1" parent="1">
+          <mxGeometry x="450" y="279" width="350" height="120" as="geometry" />
         </mxCell>
-        <mxCell id="c13" value="ProvenanceRecord (result.provenance)" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#1F3A5F;strokeColor=#1F3A5F;strokeWidth=1.2;fontColor=#FFFFFF;fontStyle=1;fontSize=11;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=6;fontFamily=Helvetica;" vertex="1" parent="1">
-          <mxGeometry x="500" y="490" width="420" height="30" as="geometry" />
+        <mxCell id="c13" value="ProvenanceRecord (nested)" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#1F3A5F;strokeColor=#1F3A5F;strokeWidth=1.2;fontColor=#FFFFFF;fontStyle=1;fontSize=12.5;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=6;fontFamily=Helvetica;" vertex="1" parent="1">
+          <mxGeometry x="450" y="455" width="350" height="34" as="geometry" />
         </mxCell>
-        <mxCell id="c14" value="sample_id: str&lt;br&gt;modality: Modality {image|video}&lt;br&gt;timestamp: str (ISO-8601 UTC)&lt;br&gt;pipeline_version: str (0.1.0)&lt;br&gt;execution_backend: str&lt;br&gt;detection_model: str (GroundingDINO-SwinT-OGC)&lt;br&gt;tracking_model: str | null (ByteTrack)&lt;br&gt;ocr_method: str (EasyOCR)&lt;br&gt;knowledge_source: str (Wikidata)&lt;br&gt;candidate_generation_method: str&lt;br&gt;vlm_model: str&lt;br&gt;verification_model: str (OpenCLIP-ViT-B-32)&lt;br&gt;vkos_model: str&lt;br&gt;vkos_features: VKOSFeatures | null&lt;br&gt;vkos_decision: VKOSDecision | null&lt;br&gt;enrichment_status: str | null&lt;br&gt;generation_method: str | null&lt;br&gt;missingness_flags: Dict[str, str]&lt;br&gt;execution_latency_seconds: float | null" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#1F3A5F;strokeWidth=1.2;fontColor=#0F172A;fontSize=10.5;align=left;verticalAlign=top;spacingLeft=8;spacingRight=6;spacingTop=6;fontFamily=Courier New;" vertex="1" parent="1">
-          <mxGeometry x="500" y="520" width="420" height="337" as="geometry" />
+        <mxCell id="c14" value="[FK] sample_id: str&lt;br&gt;modality: Modality · timestamp: str&lt;br&gt;pipeline_version: str · backend: str&lt;br&gt;detection_model: str · tracking: str?&lt;br&gt;ocr_method: str · knowledge: str&lt;br&gt;vlm_model: str · verification: str&lt;br&gt;vkos_model: str&lt;br&gt;[EMBED] vkos_features: VKOSFeatures?&lt;br&gt;[EMBED] vkos_decision: VKOSDecision?&lt;br&gt;enrichment_status: str · method: str&lt;br&gt;missingness_flags: Dict[str, str]&lt;br&gt;execution_latency_seconds: float?" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#1F3A5F;strokeWidth=1.2;fontColor=#0F172A;fontSize=11.5;align=left;verticalAlign=top;spacingLeft=8;spacingRight=6;spacingTop=6;fontFamily=Courier New;" vertex="1" parent="1">
+          <mxGeometry x="450" y="489" width="350" height="228" as="geometry" />
         </mxCell>
-        <mxCell id="c15" value="VKOSFeatures — 13 Canonical CORE Keys" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#1F3A5F;strokeColor=#1F3A5F;strokeWidth=1.2;fontColor=#FFFFFF;fontStyle=1;fontSize=11;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=6;fontFamily=Helvetica;" vertex="1" parent="1">
-          <mxGeometry x="960" y="70" width="420" height="30" as="geometry" />
+        <mxCell id="c15" value="VKOSFeatures (13 Canonical CORE Keys)" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#1F3A5F;strokeColor=#1F3A5F;strokeWidth=1.2;fontColor=#FFFFFF;fontStyle=1;fontSize=12.5;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=6;fontFamily=Helvetica;" vertex="1" parent="1">
+          <mxGeometry x="450" y="805" width="350" height="34" as="geometry" />
         </mxCell>
-        <mxCell id="c16" value="visual_verification_score: float | null&lt;br&gt;object_prominence: float | null&lt;br&gt;detection_confidence: float | null&lt;br&gt;modality: int (0=image, 1=video)&lt;br&gt;resolution_score_best: float | null&lt;br&gt;resolution_margin: float | null&lt;br&gt;knowledge_candidate_count: int&lt;br&gt;entity_type: str | null&lt;br&gt;has_wikidata_match: int {0|1}&lt;br&gt;description_length: int&lt;br&gt;ocr_evidence_present: int {0|1}&lt;br&gt;ocr_evidence_count: int&lt;br&gt;num_objects_in_scene: int" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#1F3A5F;strokeWidth=1.2;fontColor=#0F172A;fontSize=10.5;align=left;verticalAlign=top;spacingLeft=8;spacingRight=6;spacingTop=6;fontFamily=Courier New;" vertex="1" parent="1">
-          <mxGeometry x="960" y="100" width="420" height="235" as="geometry" />
+        <mxCell id="c16" value="visual_verification_score: float?&lt;br&gt;object_prominence: float?&lt;br&gt;detection_confidence: float?&lt;br&gt;modality: int (0=image, 1=video)&lt;br&gt;resolution_score_best: float?&lt;br&gt;resolution_margin: float?&lt;br&gt;knowledge_candidate_count: int&lt;br&gt;entity_type: str | null&lt;br&gt;has_wikidata_match: int {0|1}&lt;br&gt;description_length: int&lt;br&gt;ocr_evidence_present: int {0|1}&lt;br&gt;ocr_evidence_count: int&lt;br&gt;num_objects_in_scene: int" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#1F3A5F;strokeWidth=1.2;fontColor=#0F172A;fontSize=11.5;align=left;verticalAlign=top;spacingLeft=8;spacingRight=6;spacingTop=6;fontFamily=Courier New;" vertex="1" parent="1">
+          <mxGeometry x="450" y="839" width="350" height="246" as="geometry" />
         </mxCell>
-        <mxCell id="c17" value="VKOSHumanLabelRecord — vkos_human_labels_v2.jsonl" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#1F3A5F;strokeColor=#1F3A5F;strokeWidth=1.2;fontColor=#FFFFFF;fontStyle=1;fontSize=11;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=6;fontFamily=Helvetica;" vertex="1" parent="1">
-          <mxGeometry x="960" y="400" width="420" height="30" as="geometry" />
+        <mxCell id="c17" value="VKOSHumanLabelRecord (.jsonl)" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#1F3A5F;strokeColor=#1F3A5F;strokeWidth=1.2;fontColor=#FFFFFF;fontStyle=1;fontSize=12.5;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=6;fontFamily=Helvetica;" vertex="1" parent="1">
+          <mxGeometry x="875" y="25" width="350" height="34" as="geometry" />
         </mxCell>
-        <mxCell id="c18" value="schema_version: str (&quot;2.0&quot;)&lt;br&gt;sample_id: str (DEV only; 0 TEST)&lt;br&gt;split: str {TRAIN|VALIDATION}&lt;br&gt;dataset: str&lt;br&gt;modality_raw: str {image|video}&lt;br&gt;human_label: str {ENRICH|SKIP}&lt;br&gt;binary_target: int {1|0}&lt;br&gt;label_source: str (&quot;human_cli_v2&quot;)&lt;br&gt;annotator: str&lt;br&gt;rationale: str&lt;br&gt;timestamp_utc: str (ISO-8601 UTC)&lt;br&gt;candidate_qid: str | null&lt;br&gt;candidate_label: str | null&lt;br&gt;candidate_description: str | null&lt;br&gt;core_features: Dict[str, Any] (13 CORE)" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#1F3A5F;strokeWidth=1.2;fontColor=#0F172A;fontSize=10.5;align=left;verticalAlign=top;spacingLeft=8;spacingRight=6;spacingTop=6;fontFamily=Courier New;" vertex="1" parent="1">
-          <mxGeometry x="960" y="430" width="420" height="269" as="geometry" />
+        <mxCell id="c18" value="schema_version: str (&quot;2.0&quot;)&lt;br&gt;[PK] sample_id: str (DEV only)&lt;br&gt;split: str · dataset: str&lt;br&gt;modality_raw: str {image|video}&lt;br&gt;human_label: str {ENRICH|SKIP}&lt;br&gt;binary_target: int {1|0}&lt;br&gt;label_source: str · annotator: str&lt;br&gt;timestamp_utc: str&lt;br&gt;[FK] candidate_qid: str | null&lt;br&gt;[EMBED] core_features: Dict (13)" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#1F3A5F;strokeWidth=1.2;fontColor=#0F172A;fontSize=11.5;align=left;verticalAlign=top;spacingLeft=8;spacingRight=6;spacingTop=6;fontFamily=Courier New;" vertex="1" parent="1">
+          <mxGeometry x="875" y="59" width="350" height="192" as="geometry" />
         </mxCell>
-        <mxCell id="c19" value="&lt;b&gt;Schema Invariants &amp;amp; Relationships&lt;/b&gt;&lt;br&gt;— Solid arrow: embedded JSON composition&lt;br&gt;- - Dashed arrow: shared 13-key VKOSFeatures vector&lt;br&gt;• JSONL: 170 lines in experiments/data/vkos_human_labels_v2.jsonl&lt;br&gt;• Blind sheet: 90 rows in ablation_blind_review.csv" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#475569;strokeWidth=1.1;dashed=1;fontColor=#0F172A;fontSize=10.5;align=left;verticalAlign=middle;spacing=8;fontFamily=Helvetica;" vertex="1" parent="1">
-          <mxGeometry x="960" y="750" width="420" height="130" as="geometry" />
+        <mxCell id="c19" value="AblationMetricsFile (ablation.json)" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#1F3A5F;strokeColor=#1F3A5F;strokeWidth=1.2;fontColor=#FFFFFF;fontStyle=1;fontSize=12.5;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=6;fontFamily=Helvetica;" vertex="1" parent="1">
+          <mxGeometry x="875" y="305" width="350" height="34" as="geometry" />
         </mxCell>
-        <mxCell id="c20" value="AblationMetricsFile — ablation_metrics.json" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#1F3A5F;strokeColor=#1F3A5F;strokeWidth=1.2;fontColor=#FFFFFF;fontStyle=1;fontSize=11;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=6;fontFamily=Helvetica;" vertex="1" parent="1">
-          <mxGeometry x="1420" y="70" width="420" height="30" as="geometry" />
+        <mxCell id="c20" value="[PK] generated_at_utc: str&lt;br&gt;status: str {IN_PROGRESS|COMPLETE}&lt;br&gt;gpu_name: str · execution_mode: str&lt;br&gt;sealed_test_overlap: int (= 0)&lt;br&gt;total_wall_seconds: float&lt;br&gt;aggregate: Dict[str, Any]&lt;br&gt;[EMBED] samples: List[SampleRecord]" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#1F3A5F;strokeWidth=1.2;fontColor=#0F172A;fontSize=11.5;align=left;verticalAlign=top;spacingLeft=8;spacingRight=6;spacingTop=6;fontFamily=Courier New;" vertex="1" parent="1">
+          <mxGeometry x="875" y="339" width="350" height="138" as="geometry" />
         </mxCell>
-        <mxCell id="c21" value="generated_at_utc: str&lt;br&gt;status: str {IN_PROGRESS|COMPLETE}&lt;br&gt;gpu_name: str · cuda_available: bool&lt;br&gt;style: str · execution_mode: str&lt;br&gt;force_cpu: bool · force_fallback: bool&lt;br&gt;sealed_test_overlap: int (= 0 asserted)&lt;br&gt;modality_counts / dataset_counts: Dict&lt;br&gt;human_class_counts: Dict {ENRICH|SKIP}&lt;br&gt;total_wall_seconds: float&lt;br&gt;blind_review_csv / blind_review_key: str&lt;br&gt;aggregate: Dict[str, Any]&lt;br&gt;samples: List[AblationSampleRecord]&lt;br&gt;blind_review_row_count: int (90)" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#1F3A5F;strokeWidth=1.2;fontColor=#0F172A;fontSize=10.5;align=left;verticalAlign=top;spacingLeft=8;spacingRight=6;spacingTop=6;fontFamily=Courier New;" vertex="1" parent="1">
-          <mxGeometry x="1420" y="100" width="420" height="235" as="geometry" />
+        <mxCell id="c21" value="AblationSampleRecord (samples[i])" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#1F3A5F;strokeColor=#1F3A5F;strokeWidth=1.2;fontColor=#FFFFFF;fontStyle=1;fontSize=12.5;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=6;fontFamily=Helvetica;" vertex="1" parent="1">
+          <mxGeometry x="875" y="535" width="350" height="34" as="geometry" />
         </mxCell>
-        <mxCell id="c22" value="AblationSampleRecord — samples[i]" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#1F3A5F;strokeColor=#1F3A5F;strokeWidth=1.2;fontColor=#FFFFFF;fontStyle=1;fontSize=11;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=6;fontFamily=Helvetica;" vertex="1" parent="1">
-          <mxGeometry x="1420" y="395" width="420" height="30" as="geometry" />
+        <mxCell id="c22" value="[PK] sample_id: str (N = 30 DEV)&lt;br&gt;modality: str · dataset: str · split&lt;br&gt;media_path: str (read-only)&lt;br&gt;human_label: str · binary_target: int&lt;br&gt;shared_upstream_seconds: float&lt;br&gt;shared_wikidata_search_calls: int&lt;br&gt;peak_vram_allocated_mb / reserved_mb&lt;br&gt;[FK] vkos_features: Dict (13 CORE)&lt;br&gt;[EMBED] arms: Dict[str, ArmResult]" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#1F3A5F;strokeWidth=1.2;fontColor=#0F172A;fontSize=11.5;align=left;verticalAlign=top;spacingLeft=8;spacingRight=6;spacingTop=6;fontFamily=Courier New;" vertex="1" parent="1">
+          <mxGeometry x="875" y="569" width="350" height="174" as="geometry" />
         </mxCell>
-        <mxCell id="c23" value="sample_id: str (DEV cohort N=30)&lt;br&gt;modality: str {image|video}&lt;br&gt;media_path: str (Visual2Script read-only)&lt;br&gt;dataset: str · split: str {TRAIN|VAL}&lt;br&gt;human_label: str {ENRICH|SKIP}&lt;br&gt;binary_target: int {1|0}&lt;br&gt;shared_upstream_seconds: float&lt;br&gt;shared_wikidata_search_calls: int&lt;br&gt;peak_vram_allocated_mb: float&lt;br&gt;peak_vram_reserved_mb: float&lt;br&gt;vkos_features: Dict[str, Any] (13 CORE)&lt;br&gt;arms: Dict[str, ArmResult] (3 arms)" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#1F3A5F;strokeWidth=1.2;fontColor=#0F172A;fontSize=10.5;align=left;verticalAlign=top;spacingLeft=8;spacingRight=6;spacingTop=6;fontFamily=Courier New;" vertex="1" parent="1">
-          <mxGeometry x="1420" y="425" width="420" height="218" as="geometry" />
+        <mxCell id="c23" value="ArmResult (nested per arm)" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#1F3A5F;strokeColor=#1F3A5F;strokeWidth=1.2;fontColor=#FFFFFF;fontStyle=1;fontSize=12.5;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=6;fontFamily=Helvetica;" vertex="1" parent="1">
+          <mxGeometry x="875" y="820" width="350" height="34" as="geometry" />
         </mxCell>
-        <mxCell id="c24" value="ArmResult — arms{always|threshold|vkos_gate}" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#1F3A5F;strokeColor=#1F3A5F;strokeWidth=1.2;fontColor=#FFFFFF;fontStyle=1;fontSize=11;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=6;fontFamily=Helvetica;" vertex="1" parent="1">
-          <mxGeometry x="1420" y="705" width="420" height="30" as="geometry" />
+        <mxCell id="c24" value="[PK] arm_name: str&lt;br&gt;decision: str {ENRICH|SKIP|UNKNOWN}&lt;br&gt;[FK] enriched_qid: str | null&lt;br&gt;enriched_entity: str | null&lt;br&gt;facts_count: int · detail_calls: int&lt;br&gt;arm_gate_and_gen_seconds: float&lt;br&gt;e2e_latency_seconds: float&lt;br&gt;word_count: int · gen_method: str&lt;br&gt;fallback_used: bool · error: str?&lt;br&gt;script_text: str" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#1F3A5F;strokeWidth=1.2;fontColor=#0F172A;fontSize=11.5;align=left;verticalAlign=top;spacingLeft=8;spacingRight=6;spacingTop=6;fontFamily=Courier New;" vertex="1" parent="1">
+          <mxGeometry x="875" y="854" width="350" height="192" as="geometry" />
         </mxCell>
-        <mxCell id="c25" value="decision: str {ENRICH|SKIP|UNKNOWN}&lt;br&gt;enriched_qid: str | null&lt;br&gt;enriched_entity: str | null&lt;br&gt;facts_count: int&lt;br&gt;wikidata_detail_calls: int&lt;br&gt;arm_gate_and_gen_seconds: float&lt;br&gt;e2e_latency_seconds: float&lt;br&gt;word_count: int&lt;br&gt;generation_method: str&lt;br&gt;fallback_used: bool&lt;br&gt;error: str | null&lt;br&gt;script_text: str" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#1F3A5F;strokeWidth=1.2;fontColor=#0F172A;fontSize=10.5;align=left;verticalAlign=top;spacingLeft=8;spacingRight=6;spacingTop=6;fontFamily=Courier New;" vertex="1" parent="1">
-          <mxGeometry x="1420" y="735" width="420" height="218" as="geometry" />
-        </mxCell>
-        <mxCell id="c26" value="result (0..1)" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#334155;strokeWidth=1.5;endArrow=block;endFill=1;fontSize=10;fontColor=#1E293B;labelBackgroundColor=#FFFFFF;fontFamily=Helvetica;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="c4" target="c5">
+        <mxCell id="c25" value="result" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#334155;strokeWidth=1.5;endArrow=block;endFill=1;fontSize=11;fontColor=#0F172A;labelBackgroundColor=#FFFFFF;fontFamily=Helvetica;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="c3" target="c4">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="c27" value="enrichment (0..1)" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#334155;strokeWidth=1.5;endArrow=block;endFill=1;fontSize=10;fontColor=#1E293B;labelBackgroundColor=#FFFFFF;fontFamily=Helvetica;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="c6" target="c7">
+        <mxCell id="c26" value="enrichment" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#334155;strokeWidth=1.5;endArrow=block;endFill=1;fontSize=11;fontColor=#0F172A;labelBackgroundColor=#FFFFFF;fontFamily=Helvetica;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="c5" target="c6">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="c28" value="script (1)" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#334155;strokeWidth=1.5;endArrow=block;endFill=1;fontSize=10;fontColor=#1E293B;labelBackgroundColor=#FFFFFF;fontFamily=Helvetica;exitX=1;exitY=0.08;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="c6" target="c10">
+        <mxCell id="c27" value="script" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#334155;strokeWidth=1.5;endArrow=block;endFill=1;fontSize=11;fontColor=#0F172A;labelBackgroundColor=#FFFFFF;fontFamily=Helvetica;exitX=1;exitY=0.1;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="c5" target="c10">
           <mxGeometry relative="1" as="geometry">
             <Array as="points">
-              <mxPoint x="476" y="446" />
-              <mxPoint x="476" y="175" />
+              <mxPoint x="398" y="353.6" />
+              <mxPoint x="398" y="128" />
             </Array>
           </mxGeometry>
         </mxCell>
-        <mxCell id="c29" value="vkos_decision (1)" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#334155;strokeWidth=1.5;endArrow=block;endFill=1;fontSize=10;fontColor=#1E293B;labelBackgroundColor=#FFFFFF;fontFamily=Helvetica;exitX=1;exitY=0.25;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="c6" target="c12">
+        <mxCell id="c28" value="decision" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#334155;strokeWidth=1.5;endArrow=block;endFill=1;fontSize=11;fontColor=#0F172A;labelBackgroundColor=#FFFFFF;fontFamily=Helvetica;exitX=1;exitY=0.28;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="c5" target="c12">
           <mxGeometry relative="1" as="geometry">
             <Array as="points">
-              <mxPoint x="484" y="488" />
-              <mxPoint x="484" y="395" />
+              <mxPoint x="425" y="397.9" />
+              <mxPoint x="425" y="339" />
             </Array>
           </mxGeometry>
         </mxCell>
-        <mxCell id="c30" value="provenance (1)" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#334155;strokeWidth=1.5;endArrow=block;endFill=1;fontSize=10;fontColor=#1E293B;labelBackgroundColor=#FFFFFF;fontFamily=Helvetica;exitX=1;exitY=0.65;exitDx=0;exitDy=0;entryX=0;entryY=0.45;entryDx=0;entryDy=0;" edge="1" parent="1" source="c6" target="c14">
-          <mxGeometry relative="1" as="geometry" />
-        </mxCell>
-        <mxCell id="c31" value="vkos_features (0..1)" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#334155;strokeWidth=1.5;endArrow=block;endFill=1;fontSize=10;fontColor=#1E293B;labelBackgroundColor=#FFFFFF;fontFamily=Helvetica;dashed=1;exitX=1;exitY=0.55;exitDx=0;exitDy=0;entryX=0;entryY=0.65;entryDx=0;entryDy=0;" edge="1" parent="1" source="c14" target="c16">
+        <mxCell id="c29" value="provenance" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#334155;strokeWidth=1.5;endArrow=block;endFill=1;fontSize=11;fontColor=#0F172A;labelBackgroundColor=#FFFFFF;fontFamily=Helvetica;exitX=1;exitY=0.8;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="c5" target="c14">
           <mxGeometry relative="1" as="geometry">
             <Array as="points">
-              <mxPoint x="940" y="710" />
-              <mxPoint x="940" y="250" />
+              <mxPoint x="425" y="525.8" />
+              <mxPoint x="425" y="603" />
             </Array>
           </mxGeometry>
         </mxCell>
-        <mxCell id="c32" value="core_features" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#334155;strokeWidth=1.5;endArrow=block;endFill=1;fontSize=10;fontColor=#1E293B;labelBackgroundColor=#FFFFFF;fontFamily=Helvetica;dashed=1;exitX=0.5;exitY=0;exitDx=0;exitDy=0;entryX=0.5;entryY=1;entryDx=0;entryDy=0;" edge="1" parent="1" source="c17" target="c16">
+        <mxCell id="c30" value="vkos_features" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#334155;strokeWidth=1.5;endArrow=block;endFill=1;fontSize=11;fontColor=#0F172A;labelBackgroundColor=#FFFFFF;fontFamily=Helvetica;dashed=1;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="c14" target="c15">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="c33" value="samples (1..30)" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#334155;strokeWidth=1.5;endArrow=block;endFill=1;fontSize=10;fontColor=#1E293B;labelBackgroundColor=#FFFFFF;fontFamily=Helvetica;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="c21" target="c22">
-          <mxGeometry relative="1" as="geometry" />
-        </mxCell>
-        <mxCell id="c34" value="arms (3)" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#334155;strokeWidth=1.5;endArrow=block;endFill=1;fontSize=10;fontColor=#1E293B;labelBackgroundColor=#FFFFFF;fontFamily=Helvetica;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="c23" target="c24">
-          <mxGeometry relative="1" as="geometry" />
-        </mxCell>
-        <mxCell id="c35" value="vkos_features" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#334155;strokeWidth=1.5;endArrow=block;endFill=1;fontSize=10;fontColor=#1E293B;labelBackgroundColor=#FFFFFF;fontFamily=Helvetica;dashed=1;exitX=0;exitY=0.5;exitDx=0;exitDy=0;entryX=1;entryY=0.8;entryDx=0;entryDy=0;" edge="1" parent="1" source="c23" target="c16">
+        <mxCell id="c31" value="core_features" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#334155;strokeWidth=1.5;endArrow=block;endFill=1;fontSize=11;fontColor=#0F172A;labelBackgroundColor=#FFFFFF;fontFamily=Helvetica;dashed=1;exitX=0;exitY=0.82;exitDx=0;exitDy=0;entryX=1;entryY=0.45;entryDx=0;entryDy=0;" edge="1" parent="1" source="c18" target="c16">
           <mxGeometry relative="1" as="geometry">
             <Array as="points">
-              <mxPoint x="1400" y="527" />
-              <mxPoint x="1400" y="290" />
+              <mxPoint x="850" y="216.4" />
+              <mxPoint x="850" y="949.7" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="c32" value="samples" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#334155;strokeWidth=1.5;endArrow=block;endFill=1;fontSize=11;fontColor=#0F172A;labelBackgroundColor=#FFFFFF;fontFamily=Helvetica;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="c20" target="c21">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c33" value="arms (3)" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#334155;strokeWidth=1.5;endArrow=block;endFill=1;fontSize=11;fontColor=#0F172A;labelBackgroundColor=#FFFFFF;fontFamily=Helvetica;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="c22" target="c23">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c34" value="vkos_features" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#334155;strokeWidth=1.5;endArrow=block;endFill=1;fontSize=11;fontColor=#0F172A;labelBackgroundColor=#FFFFFF;fontFamily=Helvetica;dashed=1;exitX=0;exitY=0.7;exitDx=0;exitDy=0;entryX=1;entryY=0.72;entryDx=0;entryDy=0;" edge="1" parent="1" source="c22" target="c16">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="824" y="690.8" />
+              <mxPoint x="824" y="1016.1" />
             </Array>
           </mxGeometry>
         </mxCell>
