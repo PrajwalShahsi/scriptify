@@ -1,0 +1,232 @@
+{
+  "schema_version": "2.0",
+  "verified_date": "2026-11-28",
+  "academic_term": "August 2026 – December 2026",
+  "empirical_evidence": {
+    "master_manifest": {
+      "source": "docs/PHASE_D_AUDIT.md#L11-L21",
+      "total_samples": 10000,
+      "images": 5750,
+      "videos": 4250,
+      "train_split": 7000,
+      "validation_split": 1500,
+      "sealed_test_split": 1500,
+      "sealed_test_overlap": 0,
+      "datasets": {
+        "Open Images": 2500,
+        "LVIS": 2500,
+        "iNaturalist": 750,
+        "MSR-VTT": 3250,
+        "UCF101": 1000
+      },
+      "sha256": "46bc5607215803a19886d1ac846c7ec5a9f8ed9cdfaa19ef1df68d276a5a6a6a",
+      "size_bytes": 4568550
+    },
+    "dev_checkpoint_5254": {
+      "source": "docs/PHASE_D_AUDIT.md#L23-L35",
+      "total_rows": 5254,
+      "success_rows": 5253,
+      "failed_rows": 1,
+      "images": 4887,
+      "videos": 367,
+      "train_rows": 4392,
+      "validation_rows": 862,
+      "sealed_test_overlap": 0,
+      "sha256": "8ce8311eb1fe8705b4cd1f6f3a18cd81720160a6f3c938c8ae85929763ace877",
+      "size_bytes": 462951
+    },
+    "frozen_vkos_pilot_artifact": {
+      "source": "docs/PHASE_D_AUDIT.md#L95-L103",
+      "path": "data/models/vkos_baseline_pipeline.joblib",
+      "size_bytes": 5754,
+      "sha256": "7424eaf21c6fc866628f11565c950d588a1f969d6e68a790c664abceb9ea9226",
+      "calibration_status": "UNCALIBRATED_PILOT_ESTIMATE",
+      "transformed_features": 23,
+      "core_features": 13,
+      "threshold": 0.50,
+      "visual_incompatibility_threshold": 0.18,
+      "visual_support_threshold": 0.25,
+      "pilot_n": 30,
+      "pilot_enrich": 21,
+      "pilot_skip": 9,
+      "pilot_preseal_test_ids": 5,
+      "pilot_clean_dev_n": 25
+    },
+    "phase_d1_d2_human_cohort": {
+      "source": "experiments/results/vkos_eval_summary.md#L11-L40",
+      "new_dev_labels": 170,
+      "new_dev_enrich": 147,
+      "new_dev_skip": 23,
+      "merged_n": 195,
+      "merged_enrich": 165,
+      "merged_enrich_pct": 84.62,
+      "merged_skip": 30,
+      "merged_skip_pct": 15.38,
+      "train_n": 161,
+      "val_n": 34,
+      "image_n": 162,
+      "video_n": 33,
+      "sealed_test_overlap": 0,
+      "calibration_status": "RAW_UNSPECIFIED_POSTHOC_CALIBRATION_REQUIRED",
+      "datasets": {
+        "LVIS": 58,
+        "Open Images": 53,
+        "iNaturalist": 51,
+        "MSR-VTT": 28,
+        "UCF101": 5
+      },
+      "cv5_results": {
+        "LogisticRegression": { "acc": 0.8872, "bal_acc": 0.8515, "prec": 0.9613, "rec": 0.9030, "f1": 0.9313, "f1_sd": 0.016, "roc_auc": 0.8480, "pr_auc": 0.9390, "brier": 0.1117, "cm": "24/6/16/149" },
+        "RandomForest": { "acc": 0.8872, "bal_acc": 0.8515, "prec": 0.9613, "rec": 0.9030, "f1": 0.9313, "f1_sd": 0.016, "roc_auc": 0.8395, "pr_auc": 0.9283, "brier": 0.1045, "cm": "24/6/16/149" },
+        "HistGradientBoosting": { "acc": 0.8615, "bal_acc": 0.8091, "prec": 0.9481, "rec": 0.8848, "f1": 0.9154, "f1_sd": 0.028, "roc_auc": 0.8587, "pr_auc": 0.9651, "brier": 0.1046, "cm": "22/8/19/146" },
+        "RuleBaseline_AlwaysEnrich": { "acc": 0.8462, "bal_acc": 0.5000, "prec": 0.8462, "rec": 1.0000, "f1": 0.9167, "f1_sd": 0.000, "roc_auc": 0.5000, "pr_auc": 0.8462, "brier": 0.1538, "cm": "0/30/0/165" },
+        "RuleBaseline_ConfidenceThreshold": { "acc": 0.4564, "bal_acc": 0.6515, "prec": 0.9683, "rec": 0.3697, "f1": 0.5351, "f1_sd": 0.095, "roc_auc": 0.8566, "pr_auc": 0.9570, "brier": 0.2482, "cm": "28/2/104/61" }
+      },
+      "holdout_80_20": {
+        "train_n": 156,
+        "test_n": 39,
+        "LogisticRegression": { "acc": 0.8718, "bal_acc": 0.8561, "prec": 0.9667, "rec": 0.8788, "f1": 0.9206, "roc_auc": 0.8460, "pr_auc": 0.9475, "brier": 0.1148, "cm": "5/1/4/29" },
+        "RandomForest": { "acc": 0.8718, "bal_acc": 0.8561, "prec": 0.9667, "rec": 0.8788, "f1": 0.9206, "roc_auc": 0.8207, "pr_auc": 0.9261, "brier": 0.1022, "cm": "5/1/4/29" },
+        "HistGradientBoosting": { "acc": 0.8462, "bal_acc": 0.8409, "prec": 0.9655, "rec": 0.8485, "f1": 0.9032, "roc_auc": 0.8813, "pr_auc": 0.9696, "brier": 0.1009, "cm": "5/1/5/28" },
+        "RuleBaseline_AlwaysEnrich": { "acc": 0.8462, "bal_acc": 0.5000, "prec": 0.8462, "rec": 1.0000, "f1": 0.9167, "roc_auc": 0.5000, "pr_auc": 0.8462, "brier": 0.1538, "cm": "0/6/0/33" },
+        "RuleBaseline_ConfidenceThreshold": { "acc": 0.4872, "bal_acc": 0.6970, "prec": 1.0000, "rec": 0.3939, "f1": 0.5652, "roc_auc": 0.8485, "pr_auc": 0.9589, "brier": 0.2724, "cm": "6/0/20/13" }
+      },
+      "lr_oof_subgroups": {
+        "image_only": { "n": 162, "enrich": 151, "skip": 11, "acc": 0.9506, "bal_acc": 0.7207, "prec": 0.9613, "rec": 0.9868, "f1": 0.9739, "roc_auc": 0.6623, "brier": 0.0755, "cm": "5/6/2/149" },
+        "video_only": { "n": 33, "enrich": 14, "skip": 19, "acc": 0.5758, "bal_acc": 0.5000, "prec": 0.0000, "rec": 0.0000, "f1": 0.0000, "roc_auc": 0.7350, "brier": 0.2897, "cm": "19/0/14/0" }
+      }
+    },
+    "phase_d3_live_ablation": {
+      "source": "docs/PHASE_D_AUDIT.md#L250-L291",
+      "n_samples": 30,
+      "total_live_runs": 90,
+      "fallbacks": 0,
+      "errors": 0,
+      "sealed_test_overlap": 0,
+      "total_wall_seconds": 5236.48,
+      "gpu": "NVIDIA GeForce RTX 3060 (12 GB VRAM)",
+      "shared_wikidata_search_calls": 253,
+      "peak_vram_allocated_mb": 3670.3,
+      "peak_vram_allocated_gb": 3.58,
+      "peak_vram_reserved_mb": 3748.0,
+      "peak_vram_reserved_gb": 3.66,
+      "blind_review_rows": 90,
+      "arms": {
+        "arm_a_always_enrich": { "enrich": 30, "skip": 0, "unknown": 0, "abstain_pct": 0.0, "detail_calls": 30, "calls_saved": 0, "calls_saved_pct": 0.0, "agreement": "15/30", "agreement_pct": 50.0, "bal_acc": 0.500, "specificity_pct": 0.0, "cm": "0/15/0/15", "lat_mean": 134.07, "lat_med": 88.21, "lat_p95": 356.43, "mean_words": 202.1 },
+        "arm_b_confidence_threshold": { "enrich": 11, "skip": 19, "unknown": 0, "abstain_pct": 63.3, "detail_calls": 11, "calls_saved": 19, "calls_saved_pct": 63.3, "agreement": "18/30", "agreement_pct": 60.0, "bal_acc": 0.600, "specificity_pct": 73.3, "cm": "11/4/8/7", "lat_mean": 118.23, "lat_med": 62.73, "lat_p95": 347.47, "mean_words": 208.4 },
+        "arm_c_scriptify_vkos_gate": { "enrich": 5, "skip": 6, "unknown": 19, "abstain_pct": 83.3, "detail_calls": 10, "calls_saved": 20, "calls_saved_pct": 66.7, "agreement": "18/30", "agreement_pct": 60.0, "bal_acc": 0.600, "specificity_pct": 93.3, "enrich_precision_pct": 80.0, "enrich_recall_pct": 26.7, "cm": "14/1/11/4", "lat_mean": 120.96, "lat_med": 71.55, "lat_p95": 349.14, "mean_words": 228.3 }
+      }
+    },
+    "automated_tests": {
+      "source": "docs/report/assets/screenshots/ss_07_pytest_52_pass.png",
+      "passed": 52,
+      "failed": 0,
+      "warnings": 29,
+      "duration_seconds": 95.47,
+      "security_tests": 10,
+      "web_cves": 0
+    },
+    "live_demo_telemetry": {
+      "source": "docs/report/assets/screenshots/ss_01..ss_06",
+      "studio_job_id": "job-f46d05f0c698a5",
+      "studio_sample_id": "LVIS_001578",
+      "studio_filename": "000000086357.jpg",
+      "studio_entity": "Peregrine Falcon",
+      "studio_qid": "Q30535",
+      "studio_vkos": "ENRICH (0.94)",
+      "studio_facts_count": 9,
+      "studio_elapsed_s": 77.05,
+      "studio_words": 207,
+      "studio_vlm": "Qwen2.5-VL-3B-Instruct",
+      "mobile_viewport": "390x844",
+      "labeling_sample_id": "INAT_000459",
+      "labeling_entity": "Anthracothorax prevostii",
+      "labeling_openclip_sim": 0.2973,
+      "labeling_pool_progress": "169 / 170"
+    },
+    "runtime_versions": {
+      "source": "docs/HANDOFF.md#L10 & docs/SECURITY_AUDIT.md#L56-L66",
+      "python": "3.12.9",
+      "torch": "2.11.0+cu128",
+      "torchvision": "0.26.0+cu128",
+      "transformers": "5.24.0",
+      "bitsandbytes": "0.50.2",
+      "open_clip_torch": "4.2.2",
+      "easyocr": "1.7.2",
+      "supervision": "0.32.0",
+      "fastapi": "0.165.0",
+      "uvicorn": "0.54.0",
+      "pydantic": "2.14.4",
+      "pillow": "13.0.0",
+      "jinja2": "3.1.6",
+      "scikit_learn": "1.9.1",
+      "pytest": "9.2.0",
+      "qwen_ssd_cache_bytes": 7522024452,
+      "qwen_ssd_cache_gb": 7.01,
+      "cjk_masked_tokens": 25857,
+      "qwen_vocab_size": 151665
+    }
+  },
+  "ieee_references": [
+    {
+      "id": 1,
+      "key": "liu2024groundingdino",
+      "ieee_text": "S. Liu, Z. Zeng, T. Ren, F. Li, H. Zhang, J. Yang, Q. Jiang, C. Li, J. Yang, H. Su, J. Zhu, and L. Zhang, \"Grounding DINO: Marrying DINO with Grounded Pre-Training for Open-Set Object Detection,\" in Proc. European Conference on Computer Vision (ECCV), 2024, pp. 38–55."
+    },
+    {
+      "id": 2,
+      "key": "radford2021clip",
+      "ieee_text": "A. Radford, J. W. Kim, C. Hallacy, A. Ramesh, G. Goh, S. Agarwal, G. Sastry, A. Askell, P. Mishkin, J. Clark, G. Krueger, and I. Sutskever, \"Learning Transferable Visual Models From Natural Language Supervision,\" in Proc. International Conference on Machine Learning (ICML), vol. 139, 2021, pp. 8748–8763."
+    },
+    {
+      "id": 3,
+      "key": "cherti2023openclip",
+      "ieee_text": "M. Cherti, R. Beaumont, R. Wightman, M. Wortsman, G. Ilharco, C. Gordon, C. Schuhmann, L. Schmidt, and J. Jitsev, \"Reproducible Scaling Laws for Contrastive Language-Image Learning,\" in Proc. IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR), 2023, pp. 2818–2829."
+    },
+    {
+      "id": 4,
+      "key": "zhang2022bytetrack",
+      "ieee_text": "Y. Zhang, P. Sun, Y. Jiang, D. Yu, F. Weng, Z. Yuan, P. Luo, W. Liu, and X. Wang, \"ByteTrack: Multi-Object Tracking by Associating Every Detection Box,\" in Proc. European Conference on Computer Vision (ECCV), 2022, pp. 1–21."
+    },
+    {
+      "id": 5,
+      "key": "baek2019craft",
+      "ieee_text": "Y. Baek, B. Lee, D. Han, S. Yun, and H. Lee, \"Character Region Awareness for Text Detection,\" in Proc. IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR), 2019, pp. 9365–9374."
+    },
+    {
+      "id": 6,
+      "key": "bai2025qwen25vl",
+      "ieee_text": "S. Bai, K. Chen, X. Liu, J. Wang, W. Ge, S. Song, K. Dang, P. Wang, S. Wang, J. Tang, H. Zhong, Y. Zhu, M. Yang, Z. Li, J. Wan, P. Wang, W. Ding, Z. Fu, Y. Xu, J. Ye, X. Zhang, T. Xie, Z. Cheng, H. Zhang, Z. Yang, H. Xu, and J. Lin, \"Qwen2.5-VL Technical Report,\" arXiv preprint arXiv:2502.13923, 2025."
+    },
+    {
+      "id": 7,
+      "key": "dettmers2023qlora",
+      "ieee_text": "T. Dettmers, A. Pagnoni, A. Holtzman, and L. Zettlemoyer, \"QLoRA: Efficient Finetuning of Quantized LLMs,\" in Advances in Neural Information Processing Systems (NeurIPS), vol. 36, 2023, pp. 10088–10115."
+    },
+    {
+      "id": 8,
+      "key": "lewis2020rag",
+      "ieee_text": "P. Lewis, E. Perez, A. Piktus, F. Petroni, V. Karpukhin, N. Goyal, H. Küttler, M. Lewis, W.-t. Yih, T. Rocktäschel, S. Riedel, and D. Kiela, \"Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks,\" in Advances in Neural Information Processing Systems (NeurIPS), vol. 33, 2020, pp. 9459–9474."
+    },
+    {
+      "id": 9,
+      "key": "asai2024selfrag",
+      "ieee_text": "A. Asai, Z. Wu, Y. Wang, A. Sil, and H. Hajishirzi, \"Self-RAG: Learning to Retrieve, Generate, and Critique through Self-Reflection,\" in Proc. International Conference on Learning Representations (ICLR), 2024."
+    },
+    {
+      "id": 10,
+      "key": "jiang2023flare",
+      "ieee_text": "Z. Jiang, F. F. Xu, L. Gao, Z. Sun, Q. Liu, J. Dwivedi-Yu, Y. Yang, J. Callan, and G. Neubig, \"Active Retrieval Augmented Generation,\" in Proc. Conference on Empirical Methods in Natural Language Processing (EMNLP), 2023, pp. 7969–7992."
+    },
+    {
+      "id": 11,
+      "key": "vrandecic2014wikidata",
+      "ieee_text": "D. Vrandečić and M. Krötzsch, \"Wikidata: A Free Collaborative Knowledgebase,\" Communications of the ACM, vol. 57, no. 10, pp. 78–85, Oct. 2014."
+    },
+    {
+      "id": 12,
+      "key": "li2023pope",
+      "ieee_text": "Y. Li, Y. Du, K. Zhou, J. Wang, W. X. Zhao, and J.-R. Wen, \"Evaluating Object Hallucination in Large Vision-Language Models,\" in Proc. Conference on Empirical Methods in Natural Language Processing (EMNLP), 2023, pp. 292–305."
+    }
+  ]
+}

@@ -1,0 +1,307 @@
+{
+  "schema_version": "2.0",
+  "project_metadata": {
+    "title": "Scriptify: Open-World Visual Entity Discovery and Knowledge-Grounded Script Generation for User-Generated Videos",
+    "running_header_left": "Scriptify: Open-World Visual Entity Discovery & Grounded Script Generation",
+    "running_header_right": "Aug - Dec 2026",
+    "running_footer_left": "Department of Computer Applications, PES University",
+    "student_name": "Prajwal S",
+    "srn": "PES1PG25CA154",
+    "semester": "3rd Semester",
+    "program": "Master of Computer Applications (MCA)",
+    "guide_name": "Dr. Rajani S",
+    "guide_designation": "Assistant Professor",
+    "chairperson_name": "Dr. Veena S",
+    "department": "Department of Computer Applications",
+    "faculty": "Faculty of Engineering",
+    "institution": "PES University",
+    "address": "100 Feet Ring Road, Banashankari III Stage, Bengaluru – 560085",
+    "academic_term": "August 2026 – December 2026"
+  },
+  "target_total_pages": {
+    "min": 38,
+    "max": 42,
+    "planned": 40
+  },
+  "notation_and_naming_glossary": {
+    "canonical_layers": [
+      "Presentation Layer",
+      "Service Layer",
+      "Business Layer",
+      "Data Layer"
+    ],
+    "vkos_threshold": "tau = 0.50",
+    "visual_incompatibility_threshold": "tau_vis = 0.18",
+    "visual_support_threshold": "tau_sup = 0.25",
+    "resolution_threshold": "0.40",
+    "ambiguity_margin_threshold": "0.05",
+    "feature_count": "13 CORE features across 6 approved dimensions",
+    "decision_classes": ["ENRICH", "SKIP", "UNKNOWN"],
+    "calibration_status_pilot": "UNCALIBRATED_PILOT_ESTIMATE",
+    "calibration_status_dev195": "RAW_UNSPECIFIED_POSTHOC_CALIBRATION_REQUIRED",
+    "oose_terminology": {
+      "nfr_framework": "FURPS (Functionality, Usability, Reliability, Performance, Supportability)",
+      "testing_axes": [
+        "Verification vs. Validation",
+        "White-Box vs. Black-Box",
+        "Unit, Negative, Integration, and End-to-End (E2E) Hierarchy",
+        "Test Scenario vs. Test Case"
+      ]
+    }
+  },
+  "sections": [
+    {
+      "docx_section": 1,
+      "numbering": "none",
+      "header": "blank",
+      "footer": "blank",
+      "pages_budget": 3,
+      "items": [
+        { "id": "title_page", "title": "Title Page", "assets": ["Pesu_logo.png"] },
+        { "id": "certificate_page", "title": "Certificate", "assets": ["Pesu_logo.png"] },
+        { "id": "declaration_page", "title": "Declaration", "assets": [] }
+      ]
+    },
+    {
+      "docx_section": 2,
+      "numbering": "lowerRoman",
+      "start_at": 1,
+      "header": "blank",
+      "footer": "centered_roman_page_number",
+      "pages_budget": 5,
+      "items": [
+        { "id": "acknowledgement", "title": "ACKNOWLEDGEMENT", "pages": 1 },
+        { "id": "abstract", "title": "ABSTRACT", "pages": 1, "word_target": "275-300" },
+        { "id": "toc", "title": "TABLE OF CONTENTS", "pages": 1 },
+        { "id": "lof_lot", "title": "LIST OF FIGURES & LIST OF TABLES", "pages": 1 },
+        { "id": "abbreviations", "title": "LIST OF ABBREVIATIONS", "pages": 1 }
+      ]
+    },
+    {
+      "docx_section": 3,
+      "numbering": "decimal",
+      "start_at": 1,
+      "header": "running_header",
+      "footer": "running_footer_with_page",
+      "pages_budget": 32,
+      "chapters": [
+        {
+          "number": 1,
+          "module": "ch01_introduction",
+          "title": "CHAPTER 1: INTRODUCTION",
+          "pages_budget": 2.0,
+          "subsections": [
+            "1.1 Background and Motivation",
+            "1.2 Problem Statement",
+            "1.3 Research Objectives",
+            "1.4 Scope and Key Contributions",
+            "1.5 Report Organization"
+          ],
+          "figures": [],
+          "tables": []
+        },
+        {
+          "number": 2,
+          "module": "ch02_literature_survey",
+          "title": "CHAPTER 2: LITERATURE SURVEY",
+          "pages_budget": 3.0,
+          "subsections": [
+            "2.1 Open-Vocabulary Object Detection, Tracking, and Scene Text Extraction",
+            "2.2 Vision-Language Alignment and Compact Quantized Multimodal Models",
+            "2.3 Retrieval-Augmented Generation, Adaptive Retrieval, and Hallucination Control",
+            "2.4 Structured Knowledge Bases and Entity Grounding",
+            "2.5 Comparative Summary of Reviewed Literature",
+            "2.6 Identified Research Gaps Bridged by Scriptify"
+          ],
+          "figures": [],
+          "tables": [
+            { "id": "Table 2.1", "caption": "Table 2.1: Comparative Literature Matrix of Multimodal Perception, RAG, and Hallucination Benchmarks" }
+          ]
+        },
+        {
+          "number": 3,
+          "module": "ch03_existing_proposed",
+          "title": "CHAPTER 3: EXISTING SYSTEM AND PROPOSED SYSTEM",
+          "pages_budget": 2.0,
+          "subsections": [
+            "3.1 Limitations of Existing Creator Scripting Workflows",
+            "3.2 Failure Modes of Unconditional Lookup and Ungrounded VLM Captioning",
+            "3.3 Proposed Scriptify Selective Multimodal Grounding Architecture",
+            "3.4 Comparative Analysis of Existing versus Proposed Systems"
+          ],
+          "figures": [],
+          "tables": [
+            { "id": "Table 3.1", "caption": "Table 3.1: Architectural and Operational Comparison of Existing Baselines versus Scriptify" }
+          ]
+        },
+        {
+          "number": 4,
+          "module": "ch04_srs",
+          "title": "CHAPTER 4: SOFTWARE REQUIREMENTS SPECIFICATION (SRS)",
+          "pages_budget": 3.0,
+          "subsections": [
+            "4.1 System Users and Operational Roles",
+            "4.2 Functional Requirements",
+            "4.3 Non-Functional Requirements (FURPS Framework)",
+            "4.4 Security and Privacy Requirements",
+            "4.5 Hardware and Software Requirements",
+            "4.6 Design and Scientific Constraints"
+          ],
+          "figures": [],
+          "tables": [
+            { "id": "Table 4.1", "caption": "Table 4.1: Ranked Functional Requirements Specification (FR-01 to FR-12)" },
+            { "id": "Table 4.2", "caption": "Table 4.2: Hardware, Runtime, and Software Stack Specification" }
+          ]
+        },
+        {
+          "number": 5,
+          "module": "ch05_architecture",
+          "title": "CHAPTER 5: SYSTEM ARCHITECTURE AND HIGH-LEVEL DESIGN",
+          "pages_budget": 3.0,
+          "subsections": [
+            "5.1 Architectural Style and Canonical Four-Layer Decomposition",
+            "5.2 System Context and External Entity Data Flows",
+            "5.3 Layer-by-Layer Responsibilities and Interface Contracts",
+            "5.4 Sequential VRAM Handoff and GPU Concurrency Engineering"
+          ],
+          "figures": [
+            { "id": "Figure 5.1", "file": "diagrams/fig_5_1_architecture.png", "caption": "Figure 5.1: Scriptify Canonical Four-Layer System Architecture" },
+            { "id": "Figure 5.2", "file": "diagrams/fig_5_2_context_block.png", "caption": "Figure 5.2: Level-0 Context Data Flow Diagram (0.0 Scriptify System)" }
+          ],
+          "tables": []
+        },
+        {
+          "number": 6,
+          "module": "ch06_detailed_design",
+          "title": "CHAPTER 6: DETAILED DESIGN AND METHODOLOGY",
+          "pages_budget": 6.5,
+          "subsections": [
+            "6.1 Machine Learning Design Methodology and Zero-Leakage Partitioning",
+            "6.2 UML 2.5 Behavioral and Structural Modeling",
+            "6.3 Unstructured JSON Document Store Design",
+            "6.4 Mathematical Formulation of Verification, Resolution, and VKOS Gating",
+            "6.5 Formal Pipeline and Gating Algorithms"
+          ],
+          "figures": [
+            { "id": "Figure 6.1", "file": "diagrams/fig_6_1_ml_process_flow.png", "caption": "Figure 6.1: End-to-End Machine Learning Process Flow and Zero-Leakage Protocol" },
+            { "id": "Figure 6.2", "file": "diagrams/fig_6_2_use_case.png", "caption": "Figure 6.2: UML 2.5 Use Case Diagram for Scriptify Actors and Workflows" },
+            { "id": "Figure 6.3", "file": "diagrams/fig_6_3_class_diagram.png", "caption": "Figure 6.3: UML 2.5 Class Diagram of Core OOSE Control and Boundary Components" },
+            { "id": "Figure 6.4", "file": "diagrams/fig_6_4_sequence.png", "caption": "Figure 6.4: UML 2.5 Sequence Diagram for Asynchronous Grounded Script Generation" },
+            { "id": "Figure 6.5", "file": "diagrams/fig_6_5_activity.png", "caption": "Figure 6.5: UML 2.5 Swimlane Activity Diagram Across System Partitions" },
+            { "id": "Figure 6.6", "file": "diagrams/fig_6_6_document_structure.png", "caption": "Figure 6.6: Runtime Unstructured JSON Document Schema and Relationships" }
+          ],
+          "equations": [
+            "(6.1) OpenCLIP Dual-Crop Visual Verification Similarity",
+            "(6.2) Multi-Component Entity Resolution Score and Top-2 Margin",
+            "(6.3) Logistic VKOS Probability and Tripartite Selective Gating Policy"
+          ],
+          "algorithms": [
+            "Algorithm 6.1: 13-Stage Selective Multimodal Grounding Pipeline",
+            "Algorithm 6.2: VKOS Tripartite Selective Gate and Deterministic Fallback Guard"
+          ]
+        },
+        {
+          "number": 7,
+          "module": "ch07_implementation",
+          "title": "CHAPTER 7: IMPLEMENTATION AND SECURITY HARDENING",
+          "pages_budget": 6.0,
+          "subsections": [
+            "7.1 Layer-Wise Implementation Details",
+            "7.2 Canonical 13 CORE VKOS Feature Specification",
+            "7.3 Web-Layer Security Hardening and Dependency Audit",
+            "7.4 Live End-to-End Application and Labeling Studio Walkthrough"
+          ],
+          "figures": [
+            { "id": "Figure 7.1", "file": "screenshots/ss_01_studio_desktop.png", "caption": "Figure 7.1: Desktop Studio Workspace Ready State with Verified Specimen LVIS_001578" },
+            { "id": "Figure 7.2", "file": "screenshots/ss_02_pipeline_stages.png", "caption": "Figure 7.2: 13-Stage Pipeline Telemetry View After Live RTX 3060 Run (job-f46d05f0c698a5)" },
+            { "id": "Figure 7.3", "file": "screenshots/ss_03_predictions_vkos.png", "caption": "Figure 7.3: Predictions Canvas and Verified Knowledge Shelf for Peregrine Falcon (Q30535)" },
+            { "id": "Figure 7.4", "file": "screenshots/ss_04_script_output.png", "caption": "Figure 7.4: Knowledge-Grounded YouTube Creator Script Generated by Qwen2.5-VL-3B-Instruct" },
+            { "id": "Figure 7.5", "file": "screenshots/ss_05_mobile_ui.png", "caption": "Figure 7.5: Responsive Mobile Viewport (390x844 px) Demonstrating Zero Horizontal Overflow" },
+            { "id": "Figure 7.6", "file": "screenshots/ss_06_labeling_ui.png", "caption": "Figure 7.6: Local Phase D1 Split-Screen Visual Labeling Studio Displaying INAT_000459" }
+          ],
+          "tables": [
+            { "id": "Table 7.1", "caption": "Table 7.1: Canonical 13 CORE VKOS Features Mapped Across Six Approved Dimensions" },
+            { "id": "Table 7.2", "caption": "Table 7.2: Production Web-Layer Security Hardening Matrix (SEC-01 to SEC-08)" }
+          ]
+        },
+        {
+          "number": 8,
+          "module": "ch08_testing_evaluation",
+          "title": "CHAPTER 8: SOFTWARE TESTING AND EXPERIMENTAL EVALUATION",
+          "pages_budget": 4.5,
+          "subsections": [
+            "8.1 PESU OOSE Software Testing Taxonomy and Suite Structure",
+            "8.2 Automated Test Scenarios and Test Cases (TC-01 to TC-14)",
+            "8.3 Phase D1 Human Annotation Cohort and Zero-Leakage Verification",
+            "8.4 Phase D2 Offline Stratified Cross-Validation and Held-Out Benchmark",
+            "8.5 Phase D3 Live RTX 3060 Three-Arm End-to-End Ablation Evaluation",
+            "8.6 Critical Analysis and Scientific Limitations"
+          ],
+          "figures": [
+            { "id": "Figure 8.1", "file": "screenshots/ss_07_pytest_52_pass.png", "caption": "Figure 8.1: Automated Four-Suite Pytest Verification Log (52 Passed, 0 Failed in 95.47 s)" }
+          ],
+          "tables": [
+            { "id": "Table 8.1", "caption": "Table 8.1: Verification and Validation Test Cases Across Unit, Negative, Integration, and E2E Suites" },
+            { "id": "Table 8.2", "caption": "Table 8.2: Phase D1 Clean DEV Human-Annotated VKOS Supervision Cohort (N = 195)" },
+            { "id": "Table 8.3", "caption": "Table 8.3: Phase D2 Offline Model Evaluation on Clean DEV Cohort (N = 195, 5-Fold CV & 80/20 Split)" },
+            { "id": "Table 8.4", "caption": "Table 8.4: Phase D3 Live RTX 3060 Three-Arm Ablation Results (N = 30 Balanced DEV Samples, 90 GPU Runs)" }
+          ]
+        },
+        {
+          "number": 9,
+          "module": "ch09_conclusion",
+          "title": "CHAPTER 9: CONCLUSION AND FUTURE WORK (PHASE-2 ROADMAP)",
+          "pages_budget": 1.5,
+          "subsections": [
+            "9.1 Summary of Phase-1 Achievements",
+            "9.2 Phase-2 Experimental and Engineering Roadmap"
+          ],
+          "figures": [],
+          "tables": []
+        },
+        {
+          "number": 10,
+          "module": "references",
+          "title": "REFERENCES",
+          "pages_budget": 1.0,
+          "subsections": [],
+          "figures": [],
+          "tables": []
+        },
+        {
+          "number": 11,
+          "module": "appendix_a",
+          "title": "APPENDIX A: REPRODUCIBILITY, REST API CONTRACT & FROZEN ARTIFACT INVENTORY",
+          "pages_budget": 1.5,
+          "subsections": [
+            "A.1 REST API Endpoint Contract",
+            "A.2 Frozen Artifacts, Cryptographic Hashes, and Reproducibility Commands"
+          ],
+          "figures": [],
+          "tables": [
+            { "id": "Table A.1", "caption": "Table A.1: Scriptify Hardened REST API Endpoint Specification" },
+            { "id": "Table A.2", "caption": "Table A.2: Frozen Production and Research Artifact Cryptographic Inventory" }
+          ]
+        }
+      ]
+    }
+  ],
+  "asset_manifest_16": [
+    "Pesu_logo.png",
+    "diagrams/fig_5_1_architecture.png",
+    "diagrams/fig_5_2_context_block.png",
+    "diagrams/fig_6_1_ml_process_flow.png",
+    "diagrams/fig_6_2_use_case.png",
+    "diagrams/fig_6_3_class_diagram.png",
+    "diagrams/fig_6_4_sequence.png",
+    "diagrams/fig_6_5_activity.png",
+    "diagrams/fig_6_6_document_structure.png",
+    "screenshots/ss_01_studio_desktop.png",
+    "screenshots/ss_02_pipeline_stages.png",
+    "screenshots/ss_03_predictions_vkos.png",
+    "screenshots/ss_04_script_output.png",
+    "screenshots/ss_05_mobile_ui.png",
+    "screenshots/ss_06_labeling_ui.png",
+    "screenshots/ss_07_pytest_52_pass.png"
+  ]
+}
