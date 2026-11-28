@@ -1,28 +1,38 @@
 # PESU OOSE (`UQ25CA654A`) Diagram & Print Rubric Reference
 
-> **Purpose:** Authoritative formatting and UML/DFD notation checklist applied across Chapters 5–6 of the Scriptify project report (`docs/report/`), aligning every figure cleanly with PES University OOSE guidelines while preserving Scriptify's real codebase architecture.
+> **Purpose:** Authoritative executive design and UML/DFD notation rubric applied across Chapters 5–6 of the Scriptify project report (`docs/report/`), aligning every figure cleanly with PES University OOSE guidelines while preserving Scriptify's real codebase architecture.
 
 ---
 
 ## 1. Global Visual & Word Print Standards (Chapters 5–6)
 
 1. **No Duplicate Titles Inside Images:** Never place a `Fig X.X — ...` header inside `.drawio` or StarUML PNGs; PESU Word formatting places numbered captions centered **below** each figure.
-2. **Print-Legible Canvas Sizing (`<= 1280px` width):** Target `1100–1260px` canvas width so exported PNGs fit cleanly inside a `6.25"` Word page width without text shrinking below readable print size.
-3. **Typography:** Use minimum `11.5–12pt` (`12px`) body text and `12.5–13pt` (`13px`) bold headers.
+2. **Print-Legible Canvas Sizing (`<= 1240px` width):** Keep every diagram canvas width `<= 1240px` so exported PNGs scale cleanly onto a `6.25"` Word page without shrinking text below readable print size.
+3. **Typography:** Use minimum `12pt` (`12px`) body text and `13pt` (`13px`) bold headers.
 4. **High-Contrast Monochrome / Navy-Slate Palette:** White box fill (`#FFFFFF`), navy primary headers (`fillColor=#1F3A5F`, `fontColor=#FFFFFF`), slate borders (`#475569`), soft light body tint (`#F8FAFC` / `#E2E8F0`). Every `swimlane` header explicitly uses dark fill (`#1F3A5F`) paired with white text (`#FFFFFF`).
-5. **Clean Connector Routing:** Orthogonal edges (`edgeStyle=orthogonalEdgeStyle`) travel strictly along open `>= 60px` whitespace corridors when carrying labels, with zero arrow segments crossing non-endpoint boxes.
+5. **Clean Connector Routing & Restraint:** Orthogonal edges (`edgeStyle=orthogonalEdgeStyle`) travel strictly along open whitespace corridors with zero arrow segments crossing non-endpoint boxes. Communicate architectural structure and domain contracts — omit rate limits, byte caps, helper lock variables, source filenames, and prose notes inside diagrams.
 
 ---
 
-## 2. Diagram-by-Diagram OOSE Notation Rules
+## 2. Canonical 4-Layer System Architecture Naming (Fig 5.1)
+
+Every architectural reference and `Fig 5.1` must use these exact 4 layer headings from top to bottom:
+1. **`Presentation Layer`** — Web Studio UI, Pipeline Telemetry View, Script & Audit Display
+2. **`Service Layer`** — REST API Endpoints, Security & Validation Middleware, Job Dispatch Service
+3. **`Business Layer`** — Media Prep & Perception, Entity Resolution & Verification, VKOS Selective Gate, Grounded Script Generator
+4. **`Data Layer`** — Job & Result Document Store (JSON), Uploaded Media Store, Local Model Weights & Cache, Wikidata Knowledge Service (External)
+
+---
+
+## 3. Diagram-by-Diagram OOSE Notation Rules
 
 | Figure | Diagram Type | Required PESU / OOSE Standard | Applied to Scriptify |
 |---|---|---|---|
-| **Fig 5.1** | System Architecture | **Hybrid Layered + Client-Server + Pipe-and-Filter** across 4 tiers (`12–16` logical subsystems); no `.py` paths, regexes, or private `_helper()` names. | Client Presentation (3 blocks) → API & Security Gateway (4 blocks) → Orchestration & Persistence (3 blocks) → 13-Stage Pipe-and-Filter Engine (5 logical stage blocks) + 2 External blocks (`Wikidata`, `Local Model Store`). |
-| **Fig 5.2** | Level-0 Context DFD | **Single central bubble (`ellipse`)** `0.0 Scriptify System`; rectangular external entities ONLY (no stick figures or internal decomposition); named directional I/O data flows. | Central `0.0 Scriptify System` ellipse surrounded by `Content Creator`, `Research Evaluator`, `Wikidata Knowledge Service`, and `Local Model & Job Store` connected by 8 directional data-flow arrows. |
-| **Fig 6.1** | ML Process Flow | Uniform abstraction level (`8–10` aligned methodology blocks), orthogonal perimeter routing without box crossings, compact invariants bar (no Ch. 8 result dumps). | `Multi-Dataset Ingestion [10,000]` → `DEV / Sealed TEST Split [1,500]` → `Evidence Extraction` → `13 CORE Features` → `Human Labeling [N=195]` → `5-Fold CV & 80/20 Eval` → `Frozen VKOS Gate [τ=0.50]` → `3-Arm Live Ablation [N=30]` + bottom invariants bar. |
-| **Fig 6.2** | Use Case Diagram | Stick-figure actors outside boundary (`Content Creator`, `Research Evaluator` left; `Wikidata Service` right); `8–10` use cases; `<<include>>` base→included; `<<extend>>` extension→base (`[condition]`); Generalization (`--\|>`). | `Upload Image` / `Upload Video` `--\|>` `Upload Media`; `Upload Media` includes validation & pipeline; `Authenticate Access Token` extends `Upload Media`; `Enrich Entity` extends `VKOS Gate`; `Generate Grounded Script` included in pipeline. |
-| **Fig 6.3** | Class Diagram | `7–9` classes tagged by OOSE stereotype (`<<boundary>>`, `<<control>>`, `<<entity>>`); 3 compartments (**Bold Centered Capitalized** name, `3–6` key attributes, `3–5` core public/key methods); `+`/`-`/`#` visibility; **multiplicities at BOTH ends**. | `WikidataClient`, `JobManager`, `ExecutionBackend <<abstract>>`, `LocalGPUBackend`, `PipelineRunner`, `EnsembleGrounder`, `VKOSGate`, `ScriptEngine`, `PipelineResult`. |
-| **Fig 6.4** | Sequence Diagram | `6–7` lifelines max with underlined `obj:Class` headers; thin passive activation bars; `12–16` logical messages (zero UI clicks); `[guard]`, `* [iteration]`, `<<create>>`; dashed returns only when passed onward; `alt` fragments. | `creator:ContentCreator` → `router:APIRouter` → `jm:JobManager` (`<<create>> job:JobRecord`) → `runner:PipelineRunner` → `gate:VKOSGate` → `wiki:WikidataClient` → `gen:ScriptEngine`. |
-| **Fig 6.5** | Activity Diagram | `4` vertical swimlanes; `11–14` elongated-oval activities; solid start `●`, bull's-eye final `◉`, fork/join bars for parallel perception cues, and mutually exclusive `[guard]` / `[else]` diamond branches. | `Content Creator` \| `API & Security Gateway` \| `13-Stage Pipeline Engine` \| `Wikidata Service`. |
-| **Fig 6.6** | Document Structure | Attribute-only **Data Objects** (zero methods), explicit `[PK]` / `[FK]` key tags, nested JSON Data Tree composition (`<= 1260px` width, `>= 70px` label channels). | Production Tree (`JobRecord` → `PipelineResult` → `GeneratedScript`, `VKOSDecision`, `EnrichmentResult`, `ProvenanceRecord`) + Evaluation/Ablation Tree (`VKOSHumanLabelRecord`, `AblationSampleRecord` → `ArmResult`) linked to shared `VKOSFeatures (13 CORE)`. |
+| **Fig 5.1** | System Architecture | Canonical 4-layer architecture (`<= 15` blocks), strict top-down flow + clean return paths; zero code filenames, lock names, or rate limits. | Exact 4 layers: **`Presentation Layer`**, **`Service Layer`**, **`Business Layer`**, **`Data Layer`** (14 cohesive subsystems with external Wikidata integration). |
+| **Fig 5.2** | Level-0 Context DFD | Single central `ellipse` (`0.0 Scriptify System`), 4 rectangular external entities ONLY, 8 concise domain-level data-flow arrows. | `0.0 Scriptify System` bounded by `Content Creator`, `Research Evaluator`, `Wikidata Knowledge Service`, and `Local Model & Job Store`. |
+| **Fig 6.1** | ML Process Flow | Uniform 2-row flow (`8` aligned methodology blocks, `<= 3` short lines/box); no bottom essay box or internal experiment file paths. | `Multi-Dataset Collection` → `Strict Data Partitioning` → `Multimodal Evidence Extraction` → `VKOS Feature Engineering` → `Human Ground-Truth Annotation` → `Model Training & Stratified CV` → `Selective Gating Policy` → `End-to-End Live Ablation`. |
+| **Fig 6.2** | Use Case Diagram | `3` stick-figure actors outside boundary (`Content Creator`, `Research Evaluator` left; `Wikidata Knowledge Service` right); `8–9` use cases; `<<include>>`, `<<extend>>` (`[condition]`), Generalization (`--\|>`). | `Upload Image` / `Upload Video` `--\|>` `Upload Media`; `Authenticate Access Token` extends `Upload Media` (`[Access Token Enabled]`); `Enrich Entity via Wikidata` extends `Evaluate VKOS Selective Gate` (`[decision == ENRICH]`). |
+| **Fig 6.3** | Class Diagram | `8` real classes tagged by OOSE stereotype (`<<boundary>>`, `<<control>>`, `<<entity>>`); 3 compartments (`3–4` domain attributes, `2–4` clean methods); `+`/`-` visibility; **multiplicities at BOTH ends**. | `JobManager`, `ExecutionBackend <<abstract>>`, `LocalGPUBackend`, `PipelineRunner`, `EnsembleGrounder`, `VKOSGate`, `WikidataClient`, `ScriptEngine` (plus optional `<<entity>> PipelineResult` contract). |
+| **Fig 6.4** | Sequence Diagram | `7` lifelines max with underlined `obj:Class` headers, passive activation bars, `12–13` logical calls, `* [iteration]` loop, 2 `alt` fragments (`[ENRICH]` vs `[else]`; `[GPU Mode]` vs `[Fallback Mode]`). | `:Content Creator` → `router:APIRouter` → `jm:JobManager` → `runner:PipelineRunner` → `wiki:WikidataClient` → `gate:VKOSGate` → `gen:ScriptEngine` (returns `Validation Error Response` when invalid). |
+| **Fig 6.5** | Activity Diagram | `4` vertical swimlanes; `11–12` concise activities; start `●`, final `◉`, fork/join bars for concurrent perception cues, mutually exclusive `[guard]` / `[else]` branches. | `Content Creator` \| `Service Layer` \| `Business Pipeline` \| `Wikidata Service`. |
+| **Fig 6.6** | Document Structure | Core runtime JSON Data Objects ONLY (`6–7` attribute/type cards, `0` methods), `[PK]`/`[FK]`/`[EMBED]` key tags, `>= 75px` routing channels. | `JobDocument` → `PipelineResult` → `GeneratedScript`, `VKOSDecision`, `EnrichmentResult`, `ProvenanceRecord` → `VKOSFeatures` (13 CORE keys). |
