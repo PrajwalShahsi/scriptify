@@ -9,7 +9,7 @@
 1. **No Duplicate Titles Inside Images:** Never place a `Fig X.X — ...` header inside `.drawio` or StarUML PNGs; PESU Word formatting places numbered captions centered **below** each figure.
 2. **Print-Legible Canvas Sizing (`<= 1240px` width):** Keep every diagram canvas width `<= 1240px` so exported PNGs scale cleanly onto a `6.25"` Word page without shrinking text below readable print size.
 3. **Typography:** Use minimum `12pt` (`12px`) body text and `13pt` (`13px`) bold headers.
-4. **High-Contrast Monochrome / Navy-Slate Palette:** White box fill (`#FFFFFF`), navy primary headers (`fillColor=#1F3A5F`, `fontColor=#FFFFFF`), slate borders (`#475569`), soft light body tint (`#F8FAFC` / `#E2E8F0`). Every `swimlane` header explicitly uses dark fill (`#1F3A5F`) paired with white text (`#FFFFFF`).
+4. **High-Contrast Pure Monochrome Palette:** Pure white box fill (`#FFFFFF`), pure black primary headers (`fillColor=#000000`, `fontColor=#FFFFFF`), crisp black borders and arrows (`#000000`), charcoal secondary dividers (`#333333`), neutral grayscale accents (`#F2F2F2` external/highlight fills, `#FAFAFA` / `#FFFFFF` swimlane bodies), and `#000000` text. Every `swimlane` header explicitly uses pure black fill (`#000000`) paired with white text (`#FFFFFF`).
 5. **Clean Connector Routing & Restraint:** Orthogonal edges (`edgeStyle=orthogonalEdgeStyle`) travel strictly along open whitespace corridors with zero arrow segments crossing non-endpoint boxes. Communicate architectural structure and domain contracts — omit rate limits, byte caps, helper lock variables, source filenames, and prose notes inside diagrams.
 
 ---
