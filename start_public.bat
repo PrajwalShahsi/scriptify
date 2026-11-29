@@ -86,12 +86,13 @@ goto wait_health
 echo [OK] Scriptify Server is healthy at http://127.0.0.1:8000/api/v1/health!
 echo.
 echo ========================================================
-echo Starting Cloudflare Quick Tunnel...
-echo Copy the https://....trycloudflare.com URL printed below
-echo to open Scriptify from any laptop, phone, or browser!
-echo (Press Ctrl+C to stop the public tunnel)
+echo Starting hardened Cloudflare Quick Tunnel...
+echo   Protocol: http2 (TCP, no QUIC UDP drops)
+echo   Auto-copy URL to clipboard on connect
+echo   Auto-reconnect on unexpected tunnel exit
+echo   DO NOT press Ctrl+C — close this window to stop
 echo ========================================================
 echo.
 
-REM 4. Start cloudflared Quick Tunnel in the foreground
-"%CLOUDFLARED_EXE%" tunnel --url http://127.0.0.1:8000
+REM 4. Delegate to PowerShell tunnel runner with auto-copy, health verify & reconnect
+powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0scripts\run_tunnel.ps1" -CloudflaredExe "%CLOUDFLARED_EXE%"
