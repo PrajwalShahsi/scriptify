@@ -82,3 +82,43 @@ tools/kaggle/*.zip
 
 # Isolated Phase D experiment result dumps (keep experiments/*.py and curated labels separate)
 experiments/results/
+
+# Local scratch & assistant notes
+GEMINI.md
+STATE.md
+INTERVIEW_CHEATSHEET.md
+*.secret
+secrets.json
+token.json
+
+# Additional environments, caches, and temp/lock files
+.ipynb_checkpoints/
+node_modules/
+.cache/
+*.tmp
+~$*
+
+# Additional model weights & checkpoints
+*.pt
+*.ckpt
+*.bin
+*.onnx
+*.gguf
+*.h5
+*.pkl
+*.joblib
+
+# Datasets, archives, heavy media, and generated frame/output dumps
+data/raw/
+*.zip
+*.rar
+*.tar
+*.tar.gz
+*.mp4
+*.avi
+*.mov
+*.mkv
+*.mpg
+*.wav
+frames/
+outputs/
